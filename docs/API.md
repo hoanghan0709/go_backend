@@ -113,6 +113,8 @@ Mỗi chủ đề chỉ khai báo một lần; `critical_count` nằm trong `0..
 
 Danh sách câu hỏi hỗ trợ `page`, `limit`, `license_type`, `category_id`, `is_critical=true|false`, `search`. Mặc định trang 1, 20 phần tử; tối đa 100 phần tử/trang. Danh sách đề hỗ trợ `page`, `limit`, `license_type`. Progress hỗ trợ `license_type`.
 
+Mỗi đề cố định trong `/tests` có `passing_score` và `total_questions` để hiển thị mục tiêu. Danh sách [cấu hình đề ngẫu nhiên](MOBILE_API.md#admin-cấu-hình-đề-trước) trả cùng hai trường trên mỗi template.
+
 Response phân trang:
 
 ```json
@@ -123,7 +125,7 @@ Luyện tập trả `{ "attempt": {...}, "question": {...} }`, trong đó `quest
 
 Câu sai được tổng hợp từ bài thi đã hoàn tất và lượt luyện tập. Trả lời đúng ở lượt gần nhất sẽ loại câu khỏi danh sách; câu đã gỡ xuất bản/xóa không được trả về để ôn. Có thể lặp GET câu sai → POST câu trả lời để thực hiện một lượt ôn; chưa tạo một loại phiên ôn riêng. `wrong_question_ids` trong progress phản ánh lịch sử và có thể chứa ID nội dung đã gỡ.
 
-`categories[].accuracy` và `pass_rate` là phần trăm từ 0 đến 100; thứ tự chủ đề tăng theo độ chính xác. Chủ đề yếu nhất được gợi ý nếu độ chính xác chưa đạt 100%. Các lượt làm lại đều tính vào thống kê, không phải tỷ lệ câu đã thuộc. Danh sách `recent_exams` mới nhất trước.
+`categories[].accuracy` và `pass_rate` là phần trăm từ 0 đến 100; thứ tự chủ đề tăng theo độ chính xác. Chủ đề yếu nhất được gợi ý nếu độ chính xác chưa đạt 100%. Các lượt làm lại đều tính vào thống kê, không phải tỷ lệ câu đã thuộc. Danh sách `recent_exams` mới nhất trước. Mỗi phần tử có `passing_score` (số câu đúng tối thiểu) và `total` (tổng số câu của lượt thi).
 
 ## Phiên thi
 
@@ -136,6 +138,8 @@ Câu sai được tổng hợp từ bài thi đã hoàn tất và lượt luyệ
 | POST | `/exams/:id/submit` | Nộp và chấm bài, không cần body |
 
 Response phiên thi có `id`, `test_id`, `status`, `started_at`, `expires_at`, `server_time`, `finished_at`, `score`, `correct_answers`, `total_questions`, `passing_score`, `is_passed`, `failure_reason`, `exam`.
+
+Tạo phiên cố định hoặc ngẫu nhiên, đọc chi tiết, lưu đáp án, nộp bài và danh sách lịch sử đều trả `passing_score` và `total_questions`. Mục tiêu của phiên dùng điểm đạt đã lưu lúc bắt đầu và số câu trong snapshot. Ví dụ, một phiên với `passing_score: 25` và `total_questions: 30` có mục tiêu 25/30 câu đúng. Kết quả đạt còn phụ thuộc quy tắc điểm liệt nếu cấu hình bật `critical_fail`.
 
 `exam` gồm tên đề, hạng bằng, phiên bản và câu hỏi kèm lựa chọn. Frontend dùng **ID đáp án trong phiên thi**, không lấy lại ID từ ngân hàng câu hỏi đang thay đổi.
 

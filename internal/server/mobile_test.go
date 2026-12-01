@@ -9,6 +9,7 @@ import (
 
 	auth "github.com/han/go-ecommerce/internal/auth/model"
 	"github.com/han/go-ecommerce/internal/common/enums"
+	examdto "github.com/han/go-ecommerce/internal/exam/dto"
 	exam "github.com/han/go-ecommerce/internal/exam/model"
 	examusecase "github.com/han/go-ecommerce/internal/exam/usecase"
 	"github.com/han/go-ecommerce/internal/learning"
@@ -172,11 +173,37 @@ func TestRoadSignCRUDQuestionsAndRandomExam(t *testing.T) {
 	decodeBody(t, request(t, r, admin, "PUT", signPath, signInput), 400, nil)
 	config := learning.GenerateInput{TestInput: learning.TestInput{Name: "Demo sign exam", LicenseType: "A1", CategoryType: "SIGN", Version: "demo-v1", Duration: 10, PassingScore: 2, CriticalFail: true, Published: true}, Quotas: []learning.Quota{{CategoryID: c.ID, Count: 2, CriticalCount: 1}}}
 	decodeBody(t, request(t, r, learner, "POST", "/api/v1/admin/exam-templates", config), 403, nil)
-	var template learning.ExamTemplate
+	type templateItem struct {
+		learning.ExamTemplate
+		PassingScore   int `json:"passing_score"`
+		TotalQuestions int `json:"total_questions"`
+	}
+	assertTemplateGoal := func(item templateItem, passing, total int) {
+		t.Helper()
+		if item.PassingScore != passing || item.TotalQuestions != total || item.Config.PassingScore != passing {
+			t.Fatalf("template goal = %d/%d, config passing score = %d; want %d/%d", item.PassingScore, item.TotalQuestions, item.Config.PassingScore, passing, total)
+		}
+	}
+	var template templateItem
 	decodeBody(t, request(t, r, admin, "POST", "/api/v1/admin/exam-templates", config), 201, &template)
-	decodeBody(t, request(t, r, learner, "GET", "/api/v1/exam-templates?category_type=SIGN", nil), 200, &list)
-	if list.Total != 1 {
-		t.Fatal("template listing")
+	assertTemplateGoal(template, 2, 2)
+	templatePath := fmt.Sprintf("/api/v1/admin/exam-templates/%d", template.ID)
+	var detail templateItem
+	decodeBody(t, request(t, r, admin, "GET", templatePath, nil), 200, &detail)
+	assertTemplateGoal(detail, 2, 2)
+	for _, endpoint := range []struct{ token, path string }{
+		{learner, "/api/v1/exam-templates?category_type=SIGN"},
+		{admin, "/api/v1/admin/exam-templates?category_type=SIGN"},
+	} {
+		var templates struct {
+			Data  []templateItem `json:"data"`
+			Total int            `json:"total"`
+		}
+		decodeBody(t, request(t, r, endpoint.token, "GET", endpoint.path, nil), 200, &templates)
+		if templates.Total != 1 || len(templates.Data) != 1 {
+			t.Fatalf("unexpected template listing for %s: %+v", endpoint.path, templates)
+		}
+		assertTemplateGoal(templates.Data[0], 2, 2)
 	}
 	var beforeTests, beforeExams int64
 	requireNoError(t, f.db.Model(&testmodel.Test{}).Count(&beforeTests).Error)
@@ -184,7 +211,7 @@ func TestRoadSignCRUDQuestionsAndRandomExam(t *testing.T) {
 	var v examusecase.View
 	rec = request(t, r, learner, "POST", "/api/v1/exams/random", map[string]interface{}{"category_type": "SIGN", "passing_score": 1, "duration_minutes": 999, "user_id": f.other.ID})
 	decodeBody(t, rec, 201, &v)
-	if v.TestID != nil || v.TemplateID != template.ID || v.PassingScore != 2 || len(v.Exam.Questions) != 2 || v.Exam.CategoryType != "SIGN" {
+	if v.TestID != nil || v.TemplateID != template.ID || v.PassingScore != 2 || v.TotalQuestions != 2 || len(v.Exam.Questions) != 2 || v.Exam.CategoryType != "SIGN" {
 		t.Fatalf("random result/config: %+v", v)
 	}
 	if bytes.Contains(rec.Body.Bytes(), []byte("is_correct")) || bytes.Contains(rec.Body.Bytes(), []byte("explanation")) {
@@ -215,23 +242,40 @@ func TestRoadSignCRUDQuestionsAndRandomExam(t *testing.T) {
 	_, err = f.service.SaveQuestion(second.ID, input)
 	requireNoError(t, err)
 	config.PassingScore = 1
-	decodeBody(t, request(t, r, admin, "PUT", fmt.Sprintf("/api/v1/admin/exam-templates/%d", template.ID), config), 200, nil)
+	var updated templateItem
+	decodeBody(t, request(t, r, admin, "PUT", templatePath, config), 200, &updated)
+	assertTemplateGoal(updated, 1, 2)
 	decodeBody(t, request(t, r, learner, "POST", fmt.Sprintf("/api/v1/exams/%d/submit", v.ID), nil), 200, &v)
-	if !v.IsPassed || v.Score != 2 || v.PassingScore != 2 {
+	if !v.IsPassed || v.Score != 2 || v.PassingScore != 2 || v.TotalQuestions != 2 {
 		t.Fatal("snapshot did not preserve grading")
 	}
 	// Insufficient bank rolls back; no orphaned session is created.
-	config.Quotas[0].Count = 3
-	config.Quotas[0].CriticalCount = 1
-	decodeBody(t, request(t, r, admin, "PUT", fmt.Sprintf("/api/v1/admin/exam-templates/%d", template.ID), config), 200, nil)
+	emptyCategory, err := f.service.SaveCategory(0, learning.CategoryInput{Name: "Empty sign category", Type: "SIGN"})
+	requireNoError(t, err)
+	config.Quotas = append(config.Quotas, learning.Quota{CategoryID: emptyCategory.ID, Count: 1})
+	updated = templateItem{}
+	decodeBody(t, request(t, r, admin, "PUT", templatePath, config), 200, &updated)
+	assertTemplateGoal(updated, 1, 3)
 	decodeBody(t, request(t, r, learner, "POST", "/api/v1/exams/random", map[string]string{"category_type": "SIGN"}), 400, nil)
 	var count int64
 	requireNoError(t, f.db.Model(&exam.ExamSession{}).Count(&count).Error)
 	if count != beforeExams+1 {
 		t.Fatal("failed random generation left a session")
 	}
-	decodeBody(t, request(t, r, admin, "DELETE", fmt.Sprintf("/api/v1/admin/exam-templates/%d", template.ID), nil), 204, nil)
+	decodeBody(t, request(t, r, admin, "DELETE", templatePath, nil), 204, nil)
 	decodeBody(t, request(t, r, learner, "GET", fmt.Sprintf("/api/v1/exams/%d", v.ID), nil), 200, nil)
+	var history struct {
+		Data []examdto.HistoryItem `json:"data"`
+	}
+	decodeBody(t, request(t, r, learner, "GET", "/api/v1/exams", nil), 200, &history)
+	if len(history.Data) != 1 || history.Data[0].ID != v.ID || history.Data[0].PassingScore != 2 || history.Data[0].TotalQuestions != 2 {
+		t.Fatalf("history did not preserve the attempt goal: %+v", history.Data)
+	}
+	var progress learning.Progress
+	decodeBody(t, request(t, r, learner, "GET", "/api/v1/progress", nil), 200, &progress)
+	if len(progress.RecentExams) != 1 || progress.RecentExams[0].ID != v.ID || progress.RecentExams[0].PassingScore != 2 || progress.RecentExams[0].Total != 2 {
+		t.Fatalf("progress did not preserve the attempt goal: %+v", progress.RecentExams)
+	}
 	decodeBody(t, request(t, r, admin, "DELETE", fmt.Sprintf("/api/v1/admin/road-signs/%d", draft.ID), nil), 204, nil)
 }
 
