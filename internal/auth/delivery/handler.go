@@ -151,7 +151,7 @@ func (h *Handler) Refresh(c *gin.Context) {
 		Data: dto.TokenResponse{
 			AccessToken:  result.AccessToken,
 			RefreshToken: result.RefreshToken,
-			ExpiresIn:    30, //12 * 60 * 60,
+			ExpiresIn:    12 * 60 * 60, //30, //
 		},
 	})
 }

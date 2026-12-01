@@ -21,7 +21,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	jwt, err := token.New(os.Getenv("JWT_SECRET"), 30*time.Second)
+	jwt, err := token.New(os.Getenv("JWT_SECRET"), 12*time.Hour) //* 60 *
 	if err != nil {
 		log.Fatal(err)
 	}

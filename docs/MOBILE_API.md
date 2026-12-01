@@ -181,7 +181,9 @@ Body tạo/sửa, ví dụ demo **không phải cấu trúc đề thi chính th�
 
 `count` đã bao gồm `critical_count`. Không gửi question_ids cho template. Có 1–200 câu tổng cộng; từng chủ đề không lặp, category_id tồn tại và phải khớp category_type nếu cấu hình có loại. Có thể lưu cấu hình trước khi đủ câu; khi bắt đầu thi sẽ kiểm tra lại số lượng thật.
 
-Response template có metadata ở ngoài (`id`, `name`, `license_type`, `category_type`, `published`) và toàn bộ cấu hình trong **`config`**. PUT nhận cấu hình phẳng như ví dụ, không bọc trong config. Cấu hình mới/sửa không thay phiên đã bắt đầu. Xóa template không xóa snapshot hoặc lịch sử.
+Mỗi template trong response danh sách, chi tiết, tạo và sửa có `passing_score` và `total_questions` ở cấp ngoài để hiển thị mục tiêu. `passing_score` lấy từ `config.passing_score`. `total_questions` là tổng `count` của các quota, đã bao gồm câu điểm liệt. Ví dụ trên trả `passing_score: 2` và `total_questions: 2`.
+
+Response vẫn chứa metadata (`id`, `name`, `license_type`, `category_type`, `published`) và toàn bộ cấu hình trong **`config`**. POST và PUT nhận cấu hình phẳng như ví dụ. Hai trường ở cấp ngoài của response phản ánh cấu hình đã lưu. Sửa hoặc xóa template giữ nguyên mục tiêu, snapshot và lịch sử của phiên đã bắt đầu.
 
 ## 4. Học biển báo theo hạng bằng
 

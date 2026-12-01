@@ -9,6 +9,24 @@ import (
 	"gorm.io/gorm"
 )
 
+type examTemplateResponse struct {
+	learning.ExamTemplate
+	PassingScore   int `json:"passing_score"`
+	TotalQuestions int `json:"total_questions"`
+}
+
+func templateResponse(template learning.ExamTemplate) examTemplateResponse {
+	total := 0
+	for _, quota := range template.Config.Quotas {
+		total += quota.Count
+	}
+	return examTemplateResponse{
+		ExamTemplate:   template,
+		PassingScore:   template.Config.PassingScore,
+		TotalQuestions: total,
+	}
+}
+
 func mobileFilter(c *gin.Context, s *learning.Service, usePreference bool) (learning.Filter, bool) {
 	f, ok := httpapi.Filter(c)
 	if !ok {
@@ -181,7 +199,11 @@ func RegisterMobileRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.Ha
 				httpapi.Error(c, err)
 				return
 			}
-			httpapi.Page(c, out, n, f)
+			items := make([]examTemplateResponse, 0, len(out))
+			for _, template := range out {
+				items = append(items, templateResponse(template))
+			}
+			httpapi.Page(c, items, n, f)
 		}
 	}
 	api.GET("/exam-templates", listTemplates(false))
@@ -196,7 +218,7 @@ func RegisterMobileRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.Ha
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, out)
+		c.JSON(200, templateResponse(out))
 	})
 	for _, method := range []string{"POST", "PUT"} {
 		path := "/exam-templates"
@@ -225,7 +247,7 @@ func RegisterMobileRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.Ha
 			if id == 0 {
 				status = 201
 			}
-			c.JSON(status, out)
+			c.JSON(status, templateResponse(*out))
 		})
 	}
 	a.DELETE("/exam-templates/:id", func(c *gin.Context) {

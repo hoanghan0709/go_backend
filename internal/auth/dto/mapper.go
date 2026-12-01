@@ -21,7 +21,7 @@ func ToLoginResponse(user *auth.User,
 		Name:               user.Name,
 		AccessToken:        accessToken,
 		RefreshToken:       refreshToken,
-		ExpiresIn:          30, //12 * 60 * 60,
+		ExpiresIn:          12 * 60 * 60, //30,
 		Role:               user.Role,
 	}
 }

@@ -20,11 +20,12 @@ type CategoryProgress struct {
 	Accuracy   float64 `json:"accuracy"`
 }
 type ExamTrend struct {
-	ID         uint       `json:"id"`
-	FinishedAt *time.Time `json:"finished_at"`
-	Score      int        `json:"score"`
-	Total      int        `json:"total"`
-	Passed     bool       `json:"passed"`
+	ID           uint       `json:"id"`
+	FinishedAt   *time.Time `json:"finished_at"`
+	Score        int        `json:"score"`
+	PassingScore int        `json:"passing_score"`
+	Total        int        `json:"total"`
+	Passed       bool       `json:"passed"`
 }
 type Progress struct {
 	LicenseType          string             `json:"license_type"`
@@ -113,7 +114,10 @@ func (s *Service) ProgressFiltered(user uint, f Filter) (*Progress, error) {
 				out.PassedExams++
 			}
 			if len(out.RecentExams) < 20 {
-				out.RecentExams = append(out.RecentExams, ExamTrend{session.ID, session.FinishedAt, session.Score, len(snap.Questions), session.IsPassed})
+				out.RecentExams = append(out.RecentExams, ExamTrend{
+					ID: session.ID, FinishedAt: session.FinishedAt, Score: session.Score,
+					PassingScore: session.PassingScore, Total: len(snap.Questions), Passed: session.IsPassed,
+				})
 			}
 		}
 		var answers []exam.UserAnswer
