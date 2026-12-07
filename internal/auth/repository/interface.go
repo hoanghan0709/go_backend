@@ -13,7 +13,7 @@ type UserRepository interface {
 }
 
 type RefreshTokenRepository interface {
-	Create(refreshToken *auth.RefreshToken) error
+	Create(refreshToken *auth.RefreshToken, passwordHash string) error
 	FindByHash(tokenHash string) (*auth.RefreshToken, error)
 	Revoke(tokenHash string) error
 	Rotate(

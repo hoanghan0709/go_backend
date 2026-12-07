@@ -150,6 +150,7 @@ func RegisterRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.HandlerF
 	}
 	api.GET("/tests", listTests(false))
 	a := api.Group("/admin", admin)
+	registerLearnerFeatures(api, a, s, expire)
 	a.GET("/questions", listQuestions(true, false))
 	a.POST("/questions/publish", func(c *gin.Context) {
 		var in learning.PublishQuestionsInput

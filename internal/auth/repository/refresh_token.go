@@ -6,6 +6,7 @@ import (
 
 	auth "github.com/han/go-ecommerce/internal/auth/model"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var ErrRefreshTokenAlreadyRevoked = errors.New("Err Refresh Token Already Revoked")
@@ -18,10 +19,17 @@ func NewRefreshTokenRepository(db *gorm.DB) RefreshTokenRepository {
 	return &refreshTokenRepository{db: db}
 }
 
-func (r *refreshTokenRepository) Create(
-	refreshToken *auth.RefreshToken,
-) error {
-	return r.db.Create(refreshToken).Error
+func (r *refreshTokenRepository) Create(refreshToken *auth.RefreshToken, passwordHash string) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		var owner auth.User
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id", "password").First(&owner, refreshToken.UserID).Error; err != nil {
+			return err
+		}
+		if owner.Password != passwordHash {
+			return ErrRefreshTokenAlreadyRevoked
+		}
+		return tx.Create(refreshToken).Error
+	})
 }
 
 func (r *refreshTokenRepository) FindByHash(
@@ -66,13 +74,19 @@ func (r *refreshTokenRepository) Rotate(
 ) error {
 
 	return r.db.Transaction(func(db *gorm.DB) error {
-
+		var owner auth.User
+		if err := db.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").First(&owner, newToken.UserID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrRefreshTokenAlreadyRevoked
+			}
+			return err
+		}
 		now := time.Now()
 
 		result := db.Model(&auth.RefreshToken{}).
 			Where(
-				"token_hash = ? AND revoked_at IS NULL",
-				oldHash,
+				"token_hash = ? AND revoked_at IS NULL AND expires_at > ?",
+				oldHash, now,
 			).
 			Update("revoked_at", now)
 

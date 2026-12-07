@@ -1,0 +1,35 @@
+{
+  "name": "driving-license-api",
+  "main": "cloudflare/worker.mjs",
+  "compatibility_date": "2026-12-06",
+  "workers_dev": true,
+  "preview_urls": false,
+  "secrets": {
+    "required": ["DATABASE_URL", "JWT_SECRET"]
+  },
+  "containers": [
+    {
+      "class_name": "GoBackend",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "base": {
+          "dockerfile": "./Dockerfile"
+        }
+      }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "GO_BACKEND",
+        "class_name": "GoBackend"
+      }
+    ]
+  },
+  "exports": {
+    "GoBackend": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
+  }
+}

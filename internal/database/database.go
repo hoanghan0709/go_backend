@@ -31,7 +31,10 @@ func Open(dsn, sqlitePath string) (*gorm.DB, error) {
 		return nil, err
 	}
 	if err := db.Transaction(func(tx *gorm.DB) error {
-		return tx.AutoMigrate(getModels()...)
+		if err := tx.AutoMigrate(getModels()...); err != nil {
+			return err
+		}
+		return migrateLearnerFeatures(tx)
 	}); err != nil {
 		_ = sqlDB.Close()
 		return nil, fmt.Errorf("migrate PostgreSQL schema: %w", err)
