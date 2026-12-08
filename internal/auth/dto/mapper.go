@@ -4,6 +4,8 @@ import auth "github.com/han/go-ecommerce/internal/auth/model"
 
 func ToUserResponse(user *auth.User) UserResponse {
 	return UserResponse{
+		EmailVerified:      user.EmailVerifiedAt != nil,
+		AvatarURL:          user.AvatarURL,
 		CurrentLicenseType: user.CurrentLicenseType,
 		ID:                 user.ID,
 		Role:               user.Role,

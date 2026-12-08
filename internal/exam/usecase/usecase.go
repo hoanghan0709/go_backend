@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	authrepo "github.com/han/go-ecommerce/internal/auth/repository"
 	"github.com/han/go-ecommerce/internal/exam/dto"
 	"time"
 
@@ -18,7 +19,7 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-var ErrClosed = errors.New("exam is completed or expired")
+var ErrClosed = errors.New("exam is no longer active")
 
 type Usecase struct {
 	repo repository.Interface
@@ -54,7 +55,7 @@ func view(tx *gorm.DB, s *exam.ExamSession, now time.Time) (*View, error) {
 		if ok {
 			q.SelectedAnswerID = a.AnswerID
 		}
-		if s.Status == enums.ExamDoing {
+		if s.Status == enums.ExamDoing || s.Status == enums.ExamCancelled {
 			q.Explanation = ""
 			q.IsCorrect = nil
 			for j := range q.Answers {
@@ -69,6 +70,9 @@ func view(tx *gorm.DB, s *exam.ExamSession, now time.Time) (*View, error) {
 }
 func (u *Usecase) Start(user, tid uint) (out *View, err error) {
 	err = u.repo.Transaction(func(tx *gorm.DB) error {
+		if err := authrepo.LockActiveUser(tx, user); err != nil {
+			return err
+		}
 		var t test.Test
 		if e := tx.Preload("Questions", func(db *gorm.DB) *gorm.DB { return db.Order("\"order\" ASC") }).Preload("Questions.Question.Answers", func(db *gorm.DB) *gorm.DB { return db.Order("\"order\" ASC") }).Where("published = ?", true).First(&t, tid).Error; e != nil {
 			return e
@@ -200,8 +204,46 @@ func finish(tx *gorm.DB, s *exam.ExamSession, now time.Time, timeout bool) error
 	s.FinishedAt = &end
 	s.Duration = int(end.Sub(s.StartedAt).Seconds())
 	// Chấm một lần, kết quả và trạng thái commit cùng nhau. Nộp lại chỉ đọc kết quả.
-	return tx.Omit("User", "Test", "UserAnswers").Save(s).Error
+	if err := tx.Omit("User", "Test", "UserAnswers").Save(s).Error; err != nil {
+		return err
+	}
+	notification := learning.Notification{UserID: s.UserID, Kind: "EXAM_RESULT", ExamID: &s.ID}
+	return tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&notification).Error
 }
+
+func (u *Usecase) Cancel(user, id uint) (out *View, err error) {
+	closed := false
+	err = u.repo.Transaction(func(tx *gorm.DB) error {
+		s, err := load(tx, user, id)
+		if err != nil {
+			return err
+		}
+		now := u.Now()
+		switch {
+		case s.Status == enums.ExamCancelled:
+		case s.Status == enums.ExamDoing && now.Before(s.ExpiresAt):
+			s.Status = enums.ExamCancelled
+			s.FinishedAt = &now
+			s.Duration = int(now.Sub(s.StartedAt).Seconds())
+			if err := tx.Omit("User", "Test", "UserAnswers").Save(s).Error; err != nil {
+				return err
+			}
+		case s.Status == enums.ExamDoing:
+			closed = true
+			return finish(tx, s, now, true)
+		default:
+			closed = true
+			return nil
+		}
+		out, err = view(tx, s, now)
+		return err
+	})
+	if err == nil && closed {
+		err = ErrClosed
+	}
+	return
+}
+
 func (u *Usecase) Get(user, id uint) (out *View, err error) {
 	err = u.repo.Transaction(func(tx *gorm.DB) error {
 		s, e := load(tx, user, id)
@@ -282,6 +324,9 @@ func (u *Usecase) Submit(user, id uint) (out *View, err error) {
 			return e
 		}
 		now := u.Now()
+		if s.Status == enums.ExamCancelled {
+			return ErrClosed
+		}
 		if e = finish(tx, s, now, !now.Before(s.ExpiresAt)); e != nil {
 			return e
 		}

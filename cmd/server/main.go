@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/han/go-ecommerce/internal/account"
 	"github.com/han/go-ecommerce/internal/database"
 	"github.com/han/go-ecommerce/internal/server"
 	"github.com/han/go-ecommerce/internal/token"
@@ -29,7 +30,11 @@ func main() {
 	if address == "" {
 		address = ":8080"
 	}
-	router := server.NewRouter(db, jwt)
+	mailer, err := account.SMTPFromEnv()
+	if err != nil {
+		log.Fatal(err)
+	}
+	router := server.NewRouterWithMailer(db, jwt, mailer)
 	if path == "" {
 		path = "cmd/data/gorm.db"
 	}

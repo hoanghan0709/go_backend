@@ -132,7 +132,10 @@ func (s *UseCase) Login(req dto.LoginRequest) (*LoginResult, error) {
 		ExpiresAt: time.Now().Add(s.refreshTokenTTL),
 	}
 
-	if err := s.refreshTokenRepository.Create(record); err != nil {
+	if err := s.refreshTokenRepository.Create(record, user.Password); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) || errors.Is(err, repo.ErrRefreshTokenAlreadyRevoked) {
+			return nil, commonError.ErrInvalidCredentials
+		}
 		return nil, fmt.Errorf("save refresh token: %w", err)
 	}
 	return &LoginResult{
@@ -215,6 +218,9 @@ func (s *UseCase) Refresh(
 		oldHash,
 		newRecord,
 	); err != nil {
+		if errors.Is(err, repo.ErrRefreshTokenAlreadyRevoked) {
+			return nil, ErrInvalidRefreshToken
+		}
 		return nil, fmt.Errorf(
 			"rotate refresh token: %w",
 			err,

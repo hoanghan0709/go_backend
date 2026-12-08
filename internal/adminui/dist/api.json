@@ -418,5 +418,278 @@
     "method": "GET",
     "path": "/api/v1/license-types",
     "note": "Danh sách hạng bằng được hệ thống hỗ trợ; code gửi vào PUT /api/v1/me/license, name dùng hiển thị."
+  },
+  {
+    "group": "Tài khoản và hệ thống",
+    "access": "Công khai",
+    "method": "POST",
+    "path": "/auth/password/forgot",
+    "note": "Gửi mã đặt lại mật khẩu nếu tài khoản tồn tại và đã cấu hình SMTP."
+  },
+  {
+    "group": "Tài khoản và hệ thống",
+    "access": "Công khai",
+    "method": "POST",
+    "path": "/auth/password/reset",
+    "note": "Đặt mật khẩu mới bằng token email dùng một lần và thu hồi refresh token cũ."
+  },
+  {
+    "group": "Tài khoản và hệ thống",
+    "access": "Đăng nhập",
+    "method": "POST",
+    "path": "/auth/email/verification",
+    "note": "Gửi hoặc gửi lại mã xác minh email của tài khoản."
+  },
+  {
+    "group": "Tài khoản và hệ thống",
+    "access": "Đăng nhập",
+    "method": "POST",
+    "path": "/auth/email/verify",
+    "note": "Xác minh email bằng token của tài khoản."
+  },
+  {
+    "group": "Tài khoản và hệ thống",
+    "access": "Đăng nhập",
+    "method": "POST",
+    "path": "/auth/password/change",
+    "note": "Đổi mật khẩu bằng current_password và new_password."
+  },
+  {
+    "group": "Tài khoản và hệ thống",
+    "access": "Đăng nhập",
+    "method": "POST",
+    "path": "/auth/logout",
+    "note": "Thu hồi refresh_token của tài khoản đang đăng nhập."
+  },
+  {
+    "group": "Tài khoản và hệ thống",
+    "access": "Đăng nhập",
+    "method": "PATCH",
+    "path": "/api/v1/me",
+    "note": "Đổi tên hoặc URL HTTPS của ảnh đại diện."
+  },
+  {
+    "group": "Tài khoản và hệ thống",
+    "access": "Đăng nhập",
+    "method": "DELETE",
+    "path": "/api/v1/me",
+    "note": "Xác nhận mật khẩu, ẩn danh hồ sơ và giữ kết quả thi đã chấm."
+  },
+  {
+    "group": "Tiến độ học",
+    "access": "Đăng nhập",
+    "method": "GET",
+    "path": "/api/v1/me/preferences",
+    "note": "Đọc mục tiêu, lịch nhắc và giao diện của tài khoản."
+  },
+  {
+    "group": "Tiến độ học",
+    "access": "Đăng nhập",
+    "method": "PUT",
+    "path": "/api/v1/me/preferences",
+    "note": "Lưu mục tiêu, lịch nhắc và giao diện của tài khoản."
+  },
+  {
+    "group": "Tiến độ học",
+    "access": "Đăng nhập",
+    "method": "GET",
+    "path": "/api/v1/progress/activity",
+    "note": "Số câu đã trả lời trong 7 ngày, chuỗi ngày và mục tiêu hôm nay."
+  },
+  {
+    "group": "Tiến độ học",
+    "access": "Đăng nhập",
+    "method": "GET",
+    "path": "/api/v1/notifications",
+    "note": "Hộp thư kết quả thi của tài khoản, có unread_count và lọc unread."
+  },
+  {
+    "group": "Tiến độ học",
+    "access": "Đăng nhập",
+    "method": "PUT",
+    "path": "/api/v1/notifications/:id/read",
+    "note": "Đánh dấu thông báo của tài khoản đã đọc."
+  },
+  {
+    "group": "Luyện tập",
+    "access": "Đăng nhập",
+    "method": "GET",
+    "path": "/api/v1/bookmarks",
+    "note": "Phân trang các câu đã lưu còn xuất bản."
+  },
+  {
+    "group": "Luyện tập",
+    "access": "Đăng nhập",
+    "method": "PUT",
+    "path": "/api/v1/bookmarks/:id",
+    "note": "Lưu câu hỏi đã xuất bản cho tài khoản."
+  },
+  {
+    "group": "Luyện tập",
+    "access": "Đăng nhập",
+    "method": "DELETE",
+    "path": "/api/v1/bookmarks/:id",
+    "note": "Bỏ lưu câu hỏi của tài khoản."
+  },
+  {
+    "group": "Luyện tập",
+    "access": "Đăng nhập",
+    "method": "GET",
+    "path": "/api/v1/practice/common-mistakes",
+    "note": "Lấy bộ câu hay sai do admin tuyển chọn."
+  },
+  {
+    "group": "Luyện tập",
+    "access": "Đăng nhập",
+    "method": "GET",
+    "path": "/api/v1/practice/mastered-questions",
+    "note": "Lấy câu có kết quả cá nhân gần nhất là đúng."
+  },
+  {
+    "group": "Luyện tập",
+    "access": "Đăng nhập",
+    "method": "GET",
+    "path": "/api/v1/practice/unattempted-questions",
+    "note": "Lấy câu chưa có kết quả cá nhân."
+  },
+  {
+    "group": "Luyện tập",
+    "access": "Admin",
+    "method": "GET",
+    "path": "/api/v1/admin/common-mistakes",
+    "note": "Xem bộ câu hay sai đã chọn."
+  },
+  {
+    "group": "Luyện tập",
+    "access": "Admin",
+    "method": "PUT",
+    "path": "/api/v1/admin/common-mistakes/:id",
+    "note": "Thêm câu đã xuất bản vào bộ câu hay sai."
+  },
+  {
+    "group": "Luyện tập",
+    "access": "Admin",
+    "method": "DELETE",
+    "path": "/api/v1/admin/common-mistakes/:id",
+    "note": "Gỡ câu khỏi bộ câu hay sai."
+  },
+  {
+    "group": "Luyện tập",
+    "access": "Đăng nhập",
+    "method": "GET",
+    "path": "/api/v1/study-lessons",
+    "note": "Lấy bài học ghi nhớ đã xuất bản theo hạng."
+  },
+  {
+    "group": "Luyện tập",
+    "access": "Admin",
+    "method": "GET",
+    "path": "/api/v1/admin/study-lessons",
+    "note": "Lấy bài học ghi nhớ gồm cả nháp."
+  },
+  {
+    "group": "Luyện tập",
+    "access": "Admin",
+    "method": "POST",
+    "path": "/api/v1/admin/study-lessons",
+    "note": "Tạo bài học ghi nhớ theo hạng."
+  },
+  {
+    "group": "Luyện tập",
+    "access": "Admin",
+    "method": "PUT",
+    "path": "/api/v1/admin/study-lessons/:id",
+    "note": "Thay nội dung, xuất bản hoặc thu hồi bài học ghi nhớ."
+  },
+  {
+    "group": "Luyện tập",
+    "access": "Đăng nhập",
+    "method": "GET",
+    "path": "/api/v1/practice/sessions",
+    "note": "Lấy các phiên ôn của tài khoản."
+  },
+  {
+    "group": "Luyện tập",
+    "access": "Đăng nhập",
+    "method": "POST",
+    "path": "/api/v1/practice/sessions",
+    "note": "Tạo phiên ôn có thể tiếp tục hoặc phiên ôn câu sai theo lượt thi."
+  },
+  {
+    "group": "Luyện tập",
+    "access": "Đăng nhập",
+    "method": "GET",
+    "path": "/api/v1/practice/sessions/:id",
+    "note": "Đọc vị trí, lượt trả lời và câu hỏi còn xuất bản."
+  },
+  {
+    "group": "Luyện tập",
+    "access": "Đăng nhập",
+    "method": "PUT",
+    "path": "/api/v1/practice/sessions/:id/position",
+    "note": "Lưu vị trí đang ôn."
+  },
+  {
+    "group": "Luyện tập",
+    "access": "Đăng nhập",
+    "method": "PUT",
+    "path": "/api/v1/practice/sessions/:id/answers/:question_id",
+    "note": "Lưu và chấm đáp án của câu trong phiên ôn."
+  },
+  {
+    "group": "Luyện tập",
+    "access": "Đăng nhập",
+    "method": "POST",
+    "path": "/api/v1/practice/sessions/:id/complete",
+    "note": "Đóng phiên ôn và trả các lượt trả lời để tổng kết."
+  },
+  {
+    "group": "Thi thử",
+    "access": "Đăng nhập",
+    "method": "POST",
+    "path": "/api/v1/exams/:id/cancel",
+    "note": "Hủy bài đang làm, không chấm điểm và không mở đáp án."
+  },
+  {
+    "group": "Phản hồi",
+    "access": "Đăng nhập",
+    "method": "GET",
+    "path": "/api/v1/feedback",
+    "note": "Xem phản hồi đã gửi và trạng thái xử lý của tài khoản."
+  },
+  {
+    "group": "Phản hồi",
+    "access": "Đăng nhập",
+    "method": "POST",
+    "path": "/api/v1/feedback",
+    "note": "Gửi góp ý chung hoặc báo lỗi một câu hỏi đã xuất bản."
+  },
+  {
+    "group": "Phản hồi",
+    "access": "Admin",
+    "method": "GET",
+    "path": "/api/v1/admin/feedback",
+    "note": "Xem phản hồi để xử lý."
+  },
+  {
+    "group": "Phản hồi",
+    "access": "Admin",
+    "method": "PUT",
+    "path": "/api/v1/admin/feedback/:id/status",
+    "note": "Đổi trạng thái OPEN, REVIEWED hoặc RESOLVED."
+  },
+  {
+    "group": "Tiến độ học",
+    "access": "Đăng nhập",
+    "method": "GET",
+    "path": "/api/v1/license-types/:code/availability",
+    "note": "Đếm câu hỏi, đề cố định và mẫu đề ngẫu nhiên đã xuất bản của hạng."
+  },
+  {
+    "group": "Luyện tập",
+    "access": "Đăng nhập",
+    "method": "GET",
+    "path": "/api/v1/practice/questions/:id/history",
+    "note": "Lịch sử và tổng lượt sai của một câu theo tài khoản."
   }
 ]

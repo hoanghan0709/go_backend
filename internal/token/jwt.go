@@ -15,7 +15,8 @@ import (
 var ErrInvalidToken = errors.New("invalid token")
 
 type Claims struct {
-	UserID uint `json:"user_id"`
+	UserID       uint  `json:"user_id"`
+	IssuedAtNano int64 `json:"issued_at_nano,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -38,10 +39,16 @@ func New(secret string, ttl time.Duration) (*Service, error) {
 func (s *Service) GenerateAccessToken(userID uint) (string, error) {
 	now := time.Now()
 
+	nonce, err := s.GenerateRefreshToken()
+	if err != nil {
+		return "", err
+	}
 	claims := Claims{
-		UserID: userID,
+		UserID:       userID,
+		IssuedAtNano: now.UnixNano(),
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   fmt.Sprintf("%d", userID),
+			ID:        nonce,
 			IssuedAt:  jwt.NewNumericDate(now),
 			ExpiresAt: jwt.NewNumericDate(now.Add(s.ttl)),
 		},
@@ -75,7 +82,7 @@ func (s *Service) Parse(tokenString string) (*Claims, error) {
 	}
 
 	claims, ok := token.Claims.(*Claims)
-	if !ok || !token.Valid {
+	if !ok || !token.Valid || claims.UserID == 0 || claims.ExpiresAt == nil {
 		return nil, ErrInvalidToken
 	}
 

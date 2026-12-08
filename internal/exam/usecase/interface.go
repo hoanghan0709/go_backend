@@ -7,6 +7,7 @@ import (
 
 // Delivery phụ thuộc hành vi nghiệp vụ, không cần biết DB hay cách chấm điểm.
 type Interface interface {
+	Cancel(user, id uint) (*View, error)
 	Start(user, testID uint) (*View, error)
 	StartRandom(user uint, in RandomRequest) (*View, error)
 	Get(user, id uint) (*View, error)
