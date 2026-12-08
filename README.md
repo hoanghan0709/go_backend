@@ -12,4 +12,12 @@ Trang quản trị local: **http://localhost:8080/admin/**. Xem [hướng dẫn 
 
 Server tạo schema PostgreSQL khi khởi động. Nếu cần dữ liệu hiện có trong SQLite, nhập dữ liệu được phép sử dụng vào PostgreSQL riêng. Build mặc định đóng gói server và tài nguyên nhúng. Các câu hỏi có ảnh cần URL ảnh từ nguồn được phép sử dụng hoặc thư mục media được cung cấp khi triển khai.
 
-Nếu React nằm trên domain khác, dùng reverse proxy cùng origin cho API hoặc cấu hình CORS rõ ràng cho origin của React.
+## CORS khi triển khai backend trên Coolify
+
+Nếu trình duyệt gọi trực tiếp API từ một origin khác, mở **Environment Variables** của ứng dụng backend trên Coolify và đặt `CORS_ALLOWED_ORIGINS`. Bật **Available at runtime**, lưu cấu hình rồi triển khai lại. [Biến môi trường trên Coolify](https://coolify.io/docs/applications/configuration/environment-variables)
+
+```dotenv
+CORS_ALLOWED_ORIGINS=https://app.example.com,https://preview.example.com
+```
+
+Thay các giá trị mẫu bằng origin thực tế của frontend. Mỗi origin gồm giao thức, tên miền và cổng nếu có. Dùng dấu phẩy giữa các origin và bỏ đường dẫn hoặc dấu `/` cuối. Để trống biến này nếu frontend gọi API qua reverse proxy cùng origin.

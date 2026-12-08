@@ -1,6 +1,9 @@
 package server
 
 import (
+	"os"
+	"time"
+
 	"github.com/gin-gonic/gin"
 	"github.com/han/go-ecommerce/internal/account"
 	"github.com/han/go-ecommerce/internal/adminui"
@@ -22,7 +25,6 @@ import (
 	questionUsecase "github.com/han/go-ecommerce/internal/question/usecase"
 	"github.com/han/go-ecommerce/internal/token"
 	"gorm.io/gorm"
-	"time"
 )
 
 // NewRouter dùng chung cho server thật và integration test, tránh test một bộ
@@ -33,7 +35,7 @@ func NewRouter(db *gorm.DB, jwt *token.Service) *gin.Engine {
 
 func NewRouterWithMailer(db *gorm.DB, jwt *token.Service, mail account.Mailer) *gin.Engine {
 	r := gin.New()
-	r.Use(gin.Logger(), gin.Recovery())
+	r.Use(gin.Logger(), gin.Recovery(), middleware.CORS(os.Getenv("CORS_ALLOWED_ORIGINS")))
 	adminui.RegisterRoutes(r)
 	auth, admin := middleware.RequireAuth(jwt, db), middleware.RequireAdmin(db)
 	authService := authUsecase.New(authRepo.NewRepository(db), authRepo.NewRefreshTokenRepository(db), jwt, 7*24*time.Hour)
