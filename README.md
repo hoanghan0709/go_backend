@@ -21,3 +21,27 @@ CORS_ALLOWED_ORIGINS=https://app.example.com,https://preview.example.com
 ```
 
 Thay các giá trị mẫu bằng origin thực tế của frontend. Mỗi origin gồm giao thức, tên miền và cổng nếu có. Dùng dấu phẩy giữa các origin và bỏ đường dẫn hoặc dấu `/` cuối. Để trống biến này nếu frontend gọi API qua reverse proxy cùng origin.
+
+## Chuyển ngân hàng học liệu từ SQLite lên PostgreSQL
+
+Trong `/admin/` ở cả hai máy chủ, vào **Nhập dữ liệu → Chuyển học liệu**. Tải tệp bằng **Xuất học liệu** ở máy nguồn, rồi chọn tệp và bấm **Nhập bản sao** ở máy đích. Xem [hướng dẫn trang quản trị](docs/ADMIN_LOCAL.md#3-các-màn-hình).
+
+### Dùng dòng lệnh
+
+Chạy các lệnh từ thư mục `go-backend`. Bản xuất giữ ID, quan hệ, trạng thái xuất bản, nguồn và đường dẫn ảnh của chủ đề, biển báo, câu hỏi, đáp án, đề thi, cấu hình đề random và bài học. Tài khoản, mật khẩu, token và lịch sử học hoặc thi không có trong bản xuất.
+
+1. Trên máy local, xuất SQLite ra tệp mới ngoài repo.
+
+   ```sh
+   python3 scripts/export_learning_data.py cmd/data/gorm.db /tmp/learning-data.sql
+   ```
+
+2. Chạy backend với PostgreSQL đích một lần để tạo schema. Từ máy kết nối được tới PostgreSQL, dùng biến `DATABASE_URL` của database đích hoặc các biến kết nối chuẩn của PostgreSQL, sau đó nhập tệp đã xuất. Nếu PostgreSQL trên Coolify chỉ mở mạng nội bộ, chép tệp qua SSH tới máy chạy lệnh nhập có kết nối nội bộ tới database. [Tham số kết nối của psql](https://www.postgresql.org/docs/17/app-psql.html)
+
+   ```sh
+   sh scripts/import_learning_data.sh /tmp/learning-data.sql
+   ```
+
+   PostgreSQL nhập toàn bộ trong một giao dịch. Nếu các bảng học liệu đích đã có nội dung hoặc có lỗi trong lúc nhập, thao tác sẽ dừng. Chỉ dùng tệp SQL do script xuất tạo ra từ nguồn bạn kiểm soát.
+
+3. Nếu nội dung dùng ảnh `/media/gplx/…`, gắn thư mục lưu trữ vào container backend, ví dụ `/data`, và đặt `DATABASE_PATH=/data/gorm.db` cùng với `DATABASE_URL`. Đặt các ảnh được phép phân phối vào `/data/media/gplx/` theo thư mục con gốc. Backend dùng PostgreSQL cho dữ liệu và dùng thư mục cha của `DATABASE_PATH` để tìm ảnh.

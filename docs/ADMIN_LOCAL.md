@@ -45,7 +45,7 @@ CLI phải sử dụng cùng cấu hình `DATABASE_PATH` với server. Không c�
 | Chủ đề | Xem, thêm, sửa, xóa; báo lỗi nếu chủ đề còn câu hỏi |
 | Ngân hàng câu hỏi | Tìm kiếm, lọc hạng/chủ đề/điểm liệt, phân trang; thêm/sửa/xóa câu, đáp án, lời giải, URL ảnh, nháp/xuất bản |
 | Đề thi | Lọc hạng, phân trang; tạo/sửa/xóa; chọn câu đã xuất bản, sắp xếp thứ tự; thiết lập điểm đạt/thời gian/điểm liệt; sinh đề theo quota |
-| Nhập dữ liệu | Tải mẫu JSON, chọn file hoặc dán JSON để import; chạy crawler A1/B, xem kết quả |
+| Nhập dữ liệu | Nhập từng lô câu hỏi JSON hoặc tải xuống và nhập bản sao học liệu giữa hai máy chủ |
 | Danh mục API | Danh sách endpoint hiện có, method, quyền và chú thích |
 
 Quy trình: **tạo chủ đề → tạo câu và đáp án → bổ sung lời giải → xuất bản câu → tạo đề → xuất bản đề**.
@@ -56,7 +56,7 @@ Quy trình: **tạo chủ đề → tạo câu và đáp án → bổ sung lời
 - Mũi tên lên/xuống cạnh câu đã chọn thay đổi thứ tự câu trong đề.
 - Sinh đề yêu cầu đủ câu đã xuất bản theo từng chủ đề và số câu điểm liệt; backend trả lý do nếu thiếu.
 - Import tối đa 500 câu/5 MiB. Chọn một trong hai nguồn file/nội dung dán. Một dòng lỗi sẽ hoàn tác toàn lô. Import lại có thể tạo dữ liệu trùng.
-- Crawler gọi nguồn thật khi bạn bấm xác nhận; câu mới được lưu nháp để duyệt. Chưa có upload ảnh hoặc tự xác nhận nội dung pháp luật.
+- Để chuyển cả ngân hàng, bấm **Xuất học liệu** ở trang admin nguồn. Trên máy chủ đích, vào cùng tab, chọn tệp `hoc-lieu.json` và bấm **Nhập bản sao**. Các bảng học liệu đích cần trống và tệp tối đa 64 MiB. Bản sao giữ ID, đáp án và đường dẫn ảnh. Tài khoản, phiên đăng nhập, lịch sử học thi và tệp ảnh nằm ngoài bản sao.
 
 ## Xuất bản nhiều câu hỏi
 
@@ -74,7 +74,7 @@ Token được giữ trong `sessionStorage` của tab, tự refresh khi access t
 
 Trang và asset công khai để hiển thị form đăng nhập; mọi dữ liệu vẫn cần token admin ở API. Learner không vào được khu vực quản trị. Thu hồi role bằng CLI có hiệu lực ở các request admin tiếp theo.
 
-Thao tác xóa, import và crawl có xác nhận trước khi gửi. Các thông báo lỗi nghiệp vụ từ backend được hiển thị nguyên văn, bao gồm trường sai và dòng import lỗi. Nội dung dữ liệu được escape khi hiển thị trong HTML.
+Thao tác xóa và nhập dữ liệu có xác nhận trước khi gửi. Các thông báo lỗi nghiệp vụ từ backend được hiển thị nguyên văn, bao gồm trường sai và dòng import lỗi. Nội dung dữ liệu được escape khi hiển thị trong HTML.
 
 ## 5. Phát triển và kiểm tra
 

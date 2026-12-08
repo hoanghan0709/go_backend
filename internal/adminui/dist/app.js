@@ -17,12 +17,12 @@ const commonMistakesAPI = '/api/v1/admin/common-mistakes';
 function remember(value) { session = value; if (value) sessionStorage.setItem('driving-admin', JSON.stringify(value)); else sessionStorage.removeItem('driving-admin'); }
 function logout() { publishSelection.clear(); publishResult=null; remember(null); renderVersion++; $('#editor').close(); $('#workspace').hidden = true; $('#login-screen').hidden = false; $('#login-form').reset(); }
 function notify(message) { $('#toast').textContent = message; $('#toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').hidden = true, 6000); }
-async function request(path, method = 'GET', body, retry = true) {
+async function request(path, method = 'GET', body, retry = true, download = false) {
  const headers = {};
  if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
  if (body !== undefined) headers['Content-Type'] = 'application/json';
  let response;
- try { response = await fetch(backendPrefix + path, {method, headers, body:body === undefined ? undefined : JSON.stringify(body)}); }
+ try { response = await fetch(backendPrefix + path, {method, headers, body:body === undefined || body instanceof File ? body : JSON.stringify(body)}); }
  catch { throw new Error('Không kết nối được backend. Kiểm tra server rồi thử lại.'); }
  if (response.status === 401 && retry && session?.refresh_token && !path.startsWith('/auth/')) {
   if (!refreshPromise) {
@@ -32,8 +32,9 @@ async function request(path, method = 'GET', body, retry = true) {
     .catch(error => { if (session === current) logout(); throw error; }).finally(() => refreshPromise = null);
   }
   await refreshPromise;
-  return request(path, method, body, false);
+  return request(path, method, body, false, download);
  }
+ if (response.ok && download) return response.blob();
  const data = response.status === 204 ? null : await response.json().catch(() => ({}));
  if (!response.ok) {
   if (response.status === 401 && !path.startsWith('/auth/')) logout();
@@ -243,7 +244,28 @@ async function publishQuestions() {
   await render();
  } finally {publishing=false;$('#workspace').inert=false;updatePublishSelection();}
 }
-function importPage() {return heading('Nhập dữ liệu','Bổ sung ngân hàng câu hỏi từ file JSON hoặc nguồn crawl được cấu hình.')+`<div class="grid2"><section class="card"><span class="eyebrow">01 / TỪ FILE</span><h2>Import câu hỏi JSON</h2><p class="muted">Tối đa 500 câu và 5 MiB mỗi lần. Một câu lỗi sẽ hủy toàn bộ lô nhập.</p><label>Chọn file JSON<input id="import-file" type="file" accept=".json,application/json"></label><label>Hoặc dán JSON<textarea id="import-json" rows="10" placeholder='{"questions": [...]}'></textarea></label><div class="actions">${actionButton('download-template','Tải mẫu JSON')}${actionButton('import','Kiểm tra và nhập','class="primary"')}</div><p class="muted">Nhập lại file sẽ tạo câu mới; chức năng import không tự chống trùng nội dung.</p></section><section class="card"><span class="eyebrow">02 / TỪ NGUỒN CẤU HÌNH</span><h2>Cào bộ câu hỏi A1 / B</h2><p class="muted">Lấy nội dung từ HocLaixeOnline, tự tạo chủ đề và lưu câu hỏi dưới dạng bản nháp để bạn rà soát.</p><div class="notice">Có chống nhập trùng theo nguồn và hạng. Ảnh được lưu dưới dạng URL. Tác vụ có thể mất thời gian tùy kết nối nguồn.</div>${actionButton('crawl','Bắt đầu cào dữ liệu','class="primary"')}<p class="muted">Sau khi thành công, chờ ít nhất 60 giây trước khi chạy lại.</p></section></div><section class="card"><h3>Kết quả thao tác</h3><pre id="import-result">Chưa chạy tác vụ.</pre></section>`;}
+function importPage() {
+ return heading('Nhập dữ liệu','Nhập câu hỏi mới hoặc chuyển học liệu giữa các máy chủ.')+`
+ <div class="grid2">
+  <section class="card">
+   <h2>Import câu hỏi JSON</h2>
+   <p class="muted">Tối đa 500 câu và 5 MiB mỗi lần. Một câu lỗi sẽ hủy toàn bộ lô nhập.</p>
+   <label>Chọn file JSON<input id="import-file" type="file" accept=".json,application/json"></label>
+   <label>Hoặc dán JSON<textarea id="import-json" rows="10" placeholder='{"questions": [...]}'></textarea></label>
+   <div class="actions">${actionButton('download-template','Tải mẫu JSON')}${actionButton('import','Kiểm tra và nhập','class="primary"')}</div>
+   <p class="muted">Nhập lại file sẽ tạo thêm câu hỏi mới.</p>
+  </section>
+  <section class="card">
+   <h2>Chuyển học liệu</h2>
+   <p class="muted">Tải bản sao JSON của ngân hàng học liệu để nhập vào máy chủ khác. Đường dẫn ảnh được giữ trong bản sao.</p>
+   <div class="actions">${actionButton('export-archive','Xuất học liệu')}</div>
+   <label>Chọn bản sao học liệu (.json)<input id="learning-archive-file" type="file" accept=".json,application/json"></label>
+   <p class="muted">Tối đa 64 MiB. Chỉ nhập khi các bảng học liệu đích còn trống.</p>
+   <div class="actions">${actionButton('import-archive','Nhập bản sao','class="primary"')}</div>
+  </section>
+ </div>
+ <section class="card"><h3>Kết quả thao tác</h3><pre id="import-result" role="status">Chưa chạy tác vụ.</pre></section>`;
+}
 async function apiPage() {
  const data=await request('/admin/api.json');
  return heading('Danh mục REST API',`${data.length} endpoint hiện có · Chú thích chức năng và quyền truy cập.`)+`<div class="notice">Base URL: ${esc(location.origin + backendPrefix)}. Các API cần đăng nhập sử dụng header Authorization: Bearer &lt;access_token&gt;. API legacy được giữ nguyên tên để tương thích.</div>`+ [...new Set(data.map(r=>r.group))].map(group=>`<section class="card"><h3>${esc(group)}</h3><div class="table-wrap"><table><thead><tr><th>Method</th><th>Endpoint</th><th>Quyền</th><th>Chú thích</th></tr></thead><tbody>${data.filter(r=>r.group===group).map(r=>`<tr><td><span class="api-method">${r.method}</span></td><td><code>${esc(r.path)}</code></td><td>${esc(r.access)}</td><td>${esc(r.note)}</td></tr>`).join('')}</tbody></table></div></section>`).join('');
@@ -297,10 +319,36 @@ async function handleAction(b) {
   if(!confirm(`Nhập ${input.questions.length} câu hỏi? Nhập lại cùng file sẽ tạo thêm câu mới.`))return;
   const out=await request('/api/v1/admin/questions/import','POST',input);$('#import-result').textContent=`Đã nhập thành công ${out.imported} câu hỏi.`;$('#import-json').value='';$('#import-file').value='';notify('Import hoàn tất.');return;
  }
- if(action==='crawl'){
-  if(!confirm('Cào dữ liệu A1/B và lưu các câu mới dưới dạng bản nháp?'))return;
-  const result=$('#import-result');result.textContent='Đang lấy dữ liệu, vui lòng chờ…';
-  try{const out=await request('/api/v1/admin/questions/crawl','POST');if(result.isConnected)result.textContent=JSON.stringify(out,null,2);categories=(await request('/api/v1/categories')).data||[];notify('Cào dữ liệu hoàn tất.');}catch(e){if(result.isConnected)result.textContent=e.message;throw e;}
+ if(action==='export-archive'||action==='import-archive')return transferArchive(action);
+}
+async function transferArchive(action) {
+ const path='/api/v1/admin/learning-archive';
+ const result=$('#import-result');
+ const input=$('#learning-archive-file');
+ try {
+  if(action==='export-archive'){
+   result.textContent='Đang tạo bản sao học liệu…';
+   const blob=await request(path,'GET',undefined,true,true);
+   const url=URL.createObjectURL(blob);
+   const link=document.createElement('a');
+   link.href=url;
+   link.download='hoc-lieu.json';
+   link.click();
+   setTimeout(()=>URL.revokeObjectURL(url),1000);
+   result.textContent='Bản sao học liệu đã tải xuống.';
+   return;
+  }
+  const file=input.files[0];
+  if(!file)throw new Error('Chọn tệp bản sao học liệu trước khi nhập.');
+  if(file.size>64*1024*1024)throw new Error('Tệp vượt quá 64 MiB.');
+  if(!confirm('Nhập bản sao vào máy chủ này? Thao tác yêu cầu các bảng học liệu đích còn trống.'))return;
+  result.textContent='Đang nhập bản sao học liệu…';
+  const {data}=await request(path,'POST',file);
+  input.value='';
+  result.textContent=`Đã nhập ${data.questions} câu hỏi, ${data.answers} đáp án và ${data.tests} đề thi.`;
+  request('/api/v1/categories').then(({data})=>{categories=data||[];}).catch(()=>{});
+ } catch(error) {
+  result.textContent=error.message;
  }
 }
 function openDialog(title,body,kind,id=0) {

@@ -112,6 +112,20 @@
     "note": "Body {questions:[...]}; 1–500 câu, tối đa 5 MiB, lỗi một dòng hoàn tác toàn bộ. Nhập lại có thể tạo trùng."
   },
   {
+    "group": "Chuyển học liệu",
+    "access": "Admin",
+    "method": "GET",
+    "path": "/api/v1/admin/learning-archive",
+    "note": "Tải bản sao JSON học liệu theo phiên bản, giữ ID và các quan hệ. Giới hạn 64 MiB."
+  },
+  {
+    "group": "Chuyển học liệu",
+    "access": "Admin",
+    "method": "POST",
+    "path": "/api/v1/admin/learning-archive",
+    "note": "Nhập tệp JSON đã xuất, tối đa 64 MiB. Toàn bộ thao tác chạy trong một giao dịch. Trả 409 nếu các bảng học liệu đích đã có dữ liệu."
+  },
+  {
     "group": "Ngân hàng câu hỏi",
     "access": "Admin",
     "method": "POST",
