@@ -61,6 +61,8 @@ func TestLearningArchiveTransfer(t *testing.T) {
 	t.Cleanup(func() { _ = pool.Close() })
 	targetAdmin := auth.User{Email: "destination@example.com", Role: "admin"}
 	requireNoError(t, target.Create(&targetAdmin).Error)
+	category := source.questions[0].Category
+	requireNoError(t, target.Create(&category).Error)
 	targetJWT, err := source.jwt.GenerateAccessToken(targetAdmin.ID)
 	requireNoError(t, err)
 	targetRouter := server.NewRouter(target, source.jwt)
@@ -77,11 +79,47 @@ func TestLearningArchiveTransfer(t *testing.T) {
 		t.Fatalf("failed import partially wrote %d questions", count)
 	}
 	archive.Tables["common_mistakes"][0][0] = valid
+
+	requireNoError(t, target.Model(&category).Update("name", "Chủ đề riêng của máy đích").Error)
+	if res := request(t, targetRouter, targetJWT, http.MethodPost, path, archive); res.Code != http.StatusConflict ||
+		!strings.Contains(res.Body.String(), "bảng categories, ID ") {
+		t.Fatalf("conflicting category: %d %s", res.Code, res.Body.String())
+	}
+	requireNoError(t, target.Unscoped().Model(&question.Question{}).Count(&count).Error)
+	if count != 0 {
+		t.Fatalf("conflicting import partially wrote %d questions", count)
+	}
+	requireNoError(t, target.Model(&category).Update("name", source.questions[0].Category.Name).Error)
+
+	destinationQuestion := source.questions[0]
+	destinationQuestion.ID = 999999
+	requireNoError(t, target.Omit("Category", "Answers", "RoadSign").Create(&destinationQuestion).Error)
+	if res := request(t, targetRouter, targetJWT, http.MethodPost, path, archive); res.Code != http.StatusConflict ||
+		!strings.Contains(res.Body.String(), "ràng buộc duy nhất") {
+		t.Fatalf("conflicting question position: %d %s", res.Code, res.Body.String())
+	}
+	requireNoError(t, target.Unscoped().Model(&question.Question{}).Count(&count).Error)
+	if count != 1 {
+		t.Fatalf("question conflict changed destination content: %d", count)
+	}
+	requireNoError(t, target.Unscoped().Delete(&destinationQuestion).Error)
+
 	if res := request(t, targetRouter, targetJWT, http.MethodPost, path, archive); res.Code != http.StatusCreated {
 		t.Fatalf("import: %d %s", res.Code, res.Body.String())
+	} else if !strings.Contains(res.Body.String(), `"categories":0`) || !strings.Contains(res.Body.String(), `"skipped":1`) {
+		t.Fatalf("existing category should be reused: %s", res.Body.String())
 	}
-	if res := request(t, targetRouter, targetJWT, http.MethodPost, path, archive); res.Code != http.StatusConflict {
+	if res := request(t, targetRouter, targetJWT, http.MethodPost, path, archive); res.Code != http.StatusOK ||
+		!strings.Contains(res.Body.String(), `"questions":0`) {
 		t.Fatalf("repeat import: %d %s", res.Code, res.Body.String())
+	}
+
+	extra := append([]*string(nil), archive.Tables["answers"][0]...)
+	extra[0] = &bad
+	archive.Tables["answers"] = append(archive.Tables["answers"], extra)
+	if res := request(t, targetRouter, targetJWT, http.MethodPost, path, archive); res.Code != http.StatusConflict ||
+		!strings.Contains(res.Body.String(), "answers có liên kết khác") {
+		t.Fatalf("extra answer for an existing question: %d %s", res.Code, res.Body.String())
 	}
 
 	var copied question.Question

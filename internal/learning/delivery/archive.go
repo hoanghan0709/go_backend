@@ -55,14 +55,23 @@ func registerArchiveRoutes(admin *gin.RouterGroup, service *learning.Service) {
 			return
 		}
 		counts, err := service.ImportArchive(c.Request.Context(), archive)
-		if errors.Is(err, learning.ErrArchiveTargetNotEmpty) {
-			c.JSON(http.StatusConflict, gin.H{"message": "Cơ sở dữ liệu đích đã có học liệu. Chỉ có thể nhập vào các bảng học liệu còn trống."})
+		if errors.Is(err, learning.ErrArchiveConflict) {
+			c.JSON(http.StatusConflict, gin.H{"message": err.Error()})
 			return
 		}
 		if err != nil {
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(http.StatusCreated, gin.H{"data": counts})
+		added, skipped := 0, 0
+		for table, count := range counts {
+			added += count
+			skipped += len(archive.Tables[table]) - count
+		}
+		status := http.StatusOK
+		if added > 0 {
+			status = http.StatusCreated
+		}
+		c.JSON(status, gin.H{"data": counts, "skipped": skipped})
 	})
 }

@@ -123,7 +123,7 @@
     "access": "Admin",
     "method": "POST",
     "path": "/api/v1/admin/learning-archive",
-    "note": "Nhập tệp JSON đã xuất, tối đa 64 MiB. Toàn bộ thao tác chạy trong một giao dịch. Trả 409 nếu các bảng học liệu đích đã có dữ liệu."
+    "note": "Nhập học liệu còn thiếu từ tệp JSON, tối đa 64 MiB. Bản ghi trùng khớp được bỏ qua. Trả 409 và hoàn tác toàn bộ nếu có xung đột."
   },
   {
     "group": "Ngân hàng câu hỏi",

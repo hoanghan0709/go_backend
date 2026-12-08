@@ -3,7 +3,6 @@ package learning
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -17,7 +16,7 @@ import (
 const ArchiveMaxBytes = 64 << 20
 const archiveVersion = 1
 
-var ErrArchiveTargetNotEmpty = errors.New("cơ sở dữ liệu đích đã có học liệu")
+var ErrArchiveConflict = errors.New("xung đột với học liệu đích")
 
 // Archive contains database values for shared learning content only. Strings
 // preserve exact IDs and numbers across browsers; nil preserves SQL NULL.
@@ -94,21 +93,24 @@ func (s *Service) ImportArchive(ctx context.Context, in Archive) (map[string]int
 	if in.Version != archiveVersion || len(in.Tables) != len(archiveTables) {
 		return nil, Invalid("tệp học liệu không đúng định dạng hoặc phiên bản")
 	}
-	counts := make(map[string]int, len(archiveTables))
 	total := 0
 	for _, table := range archiveTables {
 		rows := in.Tables[table.name]
 		if rows == nil {
 			return nil, Invalid("tệp thiếu bảng " + table.name)
 		}
-		counts[table.name] = len(rows)
 		total += len(rows)
 	}
 	if total == 0 {
 		return nil, Invalid("tệp không có học liệu để nhập")
 	}
+	index, err := indexArchive(in)
+	if err != nil {
+		return nil, err
+	}
 
-	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	counts := make(map[string]int, len(archiveTables))
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		postgres := tx.Dialector.Name() == "postgres"
 		if postgres {
 			names := make([]string, 0, len(archiveTables))
@@ -122,29 +124,16 @@ func (s *Service) ImportArchive(ctx context.Context, in Archive) (map[string]int
 				return err
 			}
 		}
-		for _, table := range archiveTables {
-			var exists bool
-			if err := tx.Raw("SELECT EXISTS (SELECT 1 FROM " + table.name + ")").Scan(&exists).Error; err != nil {
-				return err
-			}
-			if exists {
-				return ErrArchiveTargetNotEmpty
-			}
+		pending, err := planArchiveImport(tx, in, index)
+		if err != nil {
+			return err
 		}
 		for _, table := range archiveTables {
-			if err := importArchiveTable(tx, table, in.Tables[table.name]); err != nil {
+			rows := pending[table.name]
+			if err := importArchiveTable(tx, table, rows); err != nil {
 				return err
 			}
-		}
-		for _, table := range []string{"crawl_records", "common_mistakes"} {
-			var orphan bool
-			query := "SELECT EXISTS (SELECT 1 FROM " + table + " AS ref WHERE NOT EXISTS (SELECT 1 FROM questions WHERE id = ref.question_id))"
-			if err := tx.Raw(query).Scan(&orphan).Error; err != nil {
-				return err
-			}
-			if orphan {
-				return Invalid("bảng " + table + " tham chiếu câu hỏi không tồn tại")
-			}
+			counts[table.name] = len(rows)
 		}
 		if postgres {
 			for _, table := range archiveTables {
@@ -157,7 +146,10 @@ func (s *Service) ImportArchive(ctx context.Context, in Archive) (map[string]int
 		}
 		return nil
 	})
-	return counts, err
+	if err != nil {
+		return nil, err
+	}
+	return counts, nil
 }
 
 func importArchiveTable(tx *gorm.DB, table archiveTable, rows [][]*string) error {
@@ -166,13 +158,6 @@ func importArchiveTable(tx *gorm.DB, table archiveTable, rows [][]*string) error
 		batch := rows[start:min(start+50, len(rows))]
 		values := make([]map[string]any, len(batch))
 		for i, row := range batch {
-			if len(row) != len(columns) || row[0] == nil {
-				return Invalid(fmt.Sprintf("bảng %s, dòng %d không hợp lệ", table.name, start+i+1))
-			}
-			key, err := strconv.ParseInt(*row[0], 10, 64)
-			if err != nil || key <= 0 {
-				return Invalid(fmt.Sprintf("bảng %s, dòng %d có khóa không hợp lệ", table.name, start+i+1))
-			}
 			record := make(map[string]any, len(columns))
 			for j, column := range columns {
 				value, err := archiveValue(column, row[j])
@@ -184,6 +169,10 @@ func importArchiveTable(tx *gorm.DB, table archiveTable, rows [][]*string) error
 			values[i] = record
 		}
 		if err := tx.Table(table.name).Create(&values).Error; err != nil {
+			if translator, ok := tx.Dialector.(gorm.ErrorTranslator); ok &&
+				errors.Is(translator.Translate(err), gorm.ErrDuplicatedKey) {
+				return fmt.Errorf("%w: bảng %s có bản ghi vi phạm ràng buộc duy nhất", ErrArchiveConflict, table.name)
+			}
 			return fmt.Errorf("import %s: %w", table.name, err)
 		}
 	}
@@ -201,12 +190,6 @@ func archiveValue(column string, value *string) (any, error) {
 		return strconv.ParseBool(*value)
 	case "score":
 		return strconv.ParseFloat(*value, 64)
-	case "config":
-		var config GenerateInput
-		if err := json.Unmarshal([]byte(*value), &config); err != nil {
-			return nil, err
-		}
-		return *value, nil
 	case "order", "position", "duration", "total_question", "passing_score":
 		return strconv.ParseInt(*value, 10, 64)
 	default:
