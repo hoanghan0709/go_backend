@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schema.railpack.com",
+  "provider": "golang",
+  "steps": {
+    "build": {
+      "inputs": [{ "step": "install" }],
+      "commands": [
+        { "src": "cmd/server", "dest": "cmd/server" },
+        { "src": "internal", "dest": "internal" },
+        "CGO_ENABLED=0 go build -trimpath -o server ./cmd/server"
+      ]
+    }
+  },
+  "deploy": {
+    "inputs": [{ "step": "build", "include": ["server"] }],
+    "variables": { "GIN_MODE": "release" },
+    "startCommand": "exec env LISTEN_ADDR=\"${LISTEN_ADDR:-:${PORT:-8080}}\" ./server"
+  }
+}
