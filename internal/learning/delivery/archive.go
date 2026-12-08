@@ -1,6 +1,8 @@
 package delivery
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -32,8 +34,18 @@ func registerArchiveRoutes(admin *gin.RouterGroup, service *learning.Service) {
 		c.Data(http.StatusOK, "application/json; charset=utf-8", encoded)
 	})
 	admin.POST("/learning-archive", func(c *gin.Context) {
+		mode := c.Query("mode")
+		if mode != "" && mode != "copy" {
+			c.JSON(http.StatusBadRequest, gin.H{"message": "Chế độ nhập học liệu không hợp lệ."})
+			return
+		}
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, learning.ArchiveMaxBytes)
-		decoder := json.NewDecoder(c.Request.Body)
+		digest := sha256.New()
+		var body io.Reader = c.Request.Body
+		if mode == "copy" {
+			body = io.TeeReader(body, digest)
+		}
+		decoder := json.NewDecoder(body)
 		decoder.DisallowUnknownFields()
 		var archive learning.Archive
 		err := decoder.Decode(&archive)
@@ -54,7 +66,11 @@ func registerArchiveRoutes(admin *gin.RouterGroup, service *learning.Service) {
 			}
 			return
 		}
-		counts, err := service.ImportArchive(c.Request.Context(), archive)
+		copyDigest := ""
+		if mode == "copy" {
+			copyDigest = hex.EncodeToString(digest.Sum(nil))
+		}
+		counts, err := service.ImportArchive(c.Request.Context(), archive, copyDigest)
 		if errors.Is(err, learning.ErrArchiveConflict) {
 			c.JSON(http.StatusConflict, gin.H{"message": err.Error()})
 			return

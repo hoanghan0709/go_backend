@@ -24,7 +24,7 @@ Thay các giá trị mẫu bằng origin thực tế của frontend. Mỗi origi
 
 ## Chuyển ngân hàng học liệu từ SQLite lên PostgreSQL
 
-Trong `/admin/` ở cả hai máy chủ, vào **Nhập dữ liệu → Chuyển học liệu**. Tải tệp bằng **Xuất học liệu** ở máy nguồn, rồi chọn tệp và bấm **Nhập bản sao** ở máy đích. Giao diện chỉ bổ sung các bản ghi còn thiếu và báo lỗi nếu có xung đột với dữ liệu đích. Xem [hướng dẫn trang quản trị](docs/ADMIN_LOCAL.md#3-các-màn-hình).
+Trong `/admin/` ở cả hai máy chủ, vào **Nhập dữ liệu → Chuyển học liệu**. Tải tệp bằng **Xuất học liệu** ở máy nguồn, rồi chọn tệp và bấm **Nhập bản sao** ở máy đích. Nếu gặp trùng ID từ hai database khác nhau, chọn **Nhập với ID mới** để bổ sung học liệu và giữ dữ liệu đích. Xem [hướng dẫn trang quản trị](docs/ADMIN_LOCAL.md#3-các-màn-hình).
 
 ### Dùng dòng lệnh
 

@@ -260,7 +260,8 @@ function importPage() {
    <p class="muted">Tải bản sao JSON của ngân hàng học liệu để nhập vào máy chủ khác. Đường dẫn ảnh được giữ trong bản sao.</p>
    <div class="actions">${actionButton('export-archive','Xuất học liệu')}</div>
    <label>Chọn bản sao học liệu (.json)<input id="learning-archive-file" type="file" accept=".json,application/json"></label>
-   <p class="muted">Tối đa 64 MiB. Chỉ thêm bản ghi còn thiếu; trùng ID khác nội dung sẽ dừng toàn bộ lần nhập.</p>
+   <label class="check"><input id="learning-archive-copy" type="checkbox"> Nhập với ID mới</label>
+   <p class="muted">Chọn khi máy nguồn và máy đích có cùng ID nhưng khác nội dung. Tệp tối đa 64 MiB.</p>
    <div class="actions">${actionButton('import-archive','Nhập bản sao','class="primary"')}</div>
   </section>
  </div>
@@ -341,15 +342,19 @@ async function transferArchive(action) {
   const file=input.files[0];
   if(!file)throw new Error('Chọn tệp bản sao học liệu trước khi nhập.');
   if(file.size>64*1024*1024)throw new Error('Tệp vượt quá 64 MiB.');
-  if(!confirm('Nhập bản sao vào máy chủ này? Các bản ghi trùng khớp sẽ được bỏ qua.'))return;
+  const copy=$('#learning-archive-copy').checked;
+  const message=copy
+   ? 'Nhập học liệu với ID mới và giữ dữ liệu hiện có? Nếu máy đích đã có nội dung tương tự, có thể xuất hiện thêm bản sao.'
+   : 'Nhập bản sao vào máy chủ này? Các bản ghi trùng khớp sẽ được bỏ qua.';
+  if(!confirm(message))return;
   result.textContent='Đang nhập bản sao học liệu…';
-  const {data,skipped}=await request(path,'POST',file);
+  const {data,skipped}=await request(copy?path+'?mode=copy':path,'POST',file);
   input.value='';
   const added = Object.values(data).reduce((total,count)=>total+count,0);
   result.textContent=added
    ? `Đã thêm ${added} bản ghi học liệu, gồm ${data.questions} câu hỏi, ${data.answers} đáp án và ${data.tests} đề thi.`
    : 'Tất cả bản ghi trong tệp đã có trên máy chủ.';
-  if(skipped&&added)result.textContent+=` Bỏ qua ${skipped} bản ghi trùng khớp.`;
+  if(skipped&&added)result.textContent+=` Dùng lại hoặc bỏ qua ${skipped} bản ghi đã có.`;
   request('/api/v1/categories').then(({data})=>{categories=data||[];}).catch(()=>{});
  } catch(error) {
   result.textContent=error.message;

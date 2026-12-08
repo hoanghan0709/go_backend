@@ -25,6 +25,12 @@ type Archive struct {
 	Tables  map[string][][]*string `json:"tables"`
 }
 
+// ArchiveImportReceipt makes a copied file safe to retry after a lost response.
+type ArchiveImportReceipt struct {
+	Digest    string `gorm:"primaryKey;size:64"`
+	CreatedAt time.Time
+}
+
 type archiveTable struct {
 	name    string
 	columns string
@@ -89,7 +95,7 @@ func exportArchiveTable(tx *gorm.DB, table archiveTable) ([][]*string, error) {
 	return out, rows.Err()
 }
 
-func (s *Service) ImportArchive(ctx context.Context, in Archive) (map[string]int, error) {
+func (s *Service) ImportArchive(ctx context.Context, in Archive, copyDigest string) (map[string]int, error) {
 	if in.Version != archiveVersion || len(in.Tables) != len(archiveTables) {
 		return nil, Invalid("tệp học liệu không đúng định dạng hoặc phiên bản")
 	}
@@ -110,6 +116,9 @@ func (s *Service) ImportArchive(ctx context.Context, in Archive) (map[string]int
 	}
 
 	counts := make(map[string]int, len(archiveTables))
+	for _, table := range archiveTables {
+		counts[table.name] = 0
+	}
 	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		postgres := tx.Dialector.Name() == "postgres"
 		if postgres {
@@ -124,16 +133,27 @@ func (s *Service) ImportArchive(ctx context.Context, in Archive) (map[string]int
 				return err
 			}
 		}
-		pending, err := planArchiveImport(tx, in, index)
+		var pending map[string][][]*string
+		var err error
+		copyMode := copyDigest != ""
+		if copyMode {
+			receipt := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&ArchiveImportReceipt{Digest: copyDigest})
+			if receipt.Error != nil || receipt.RowsAffected == 0 {
+				return receipt.Error
+			}
+			pending, err = planArchiveCopy(tx, in)
+		} else {
+			pending, err = planArchiveImport(tx, in, index)
+		}
 		if err != nil {
 			return err
 		}
 		for _, table := range archiveTables {
-			rows := pending[table.name]
-			if err := importArchiveTable(tx, table, rows); err != nil {
+			count, err := importArchiveTable(tx, table, pending[table.name], copyMode)
+			if err != nil {
 				return err
 			}
-			counts[table.name] = len(rows)
+			counts[table.name] = count
 		}
 		if postgres {
 			for _, table := range archiveTables {
@@ -152,8 +172,9 @@ func (s *Service) ImportArchive(ctx context.Context, in Archive) (map[string]int
 	return counts, nil
 }
 
-func importArchiveTable(tx *gorm.DB, table archiveTable, rows [][]*string) error {
+func importArchiveTable(tx *gorm.DB, table archiveTable, rows [][]*string, copyMode bool) (int, error) {
 	columns := strings.Fields(table.columns)
+	count := 0
 	for start := 0; start < len(rows); start += 50 {
 		batch := rows[start:min(start+50, len(rows))]
 		values := make([]map[string]any, len(batch))
@@ -162,21 +183,32 @@ func importArchiveTable(tx *gorm.DB, table archiveTable, rows [][]*string) error
 			for j, column := range columns {
 				value, err := archiveValue(column, row[j])
 				if err != nil {
-					return Invalid(fmt.Sprintf("bảng %s, dòng %d có trường %s không hợp lệ", table.name, start+i+1, column))
+					return 0, Invalid(fmt.Sprintf("bảng %s, dòng %d có trường %s không hợp lệ", table.name, start+i+1, column))
 				}
 				record[column] = value
 			}
 			values[i] = record
 		}
-		if err := tx.Table(table.name).Create(&values).Error; err != nil {
+		insert := tx.Table(table.name)
+		if copyMode && table.name == "crawl_records" {
+			// Keep the destination's crawl history for a source key it already
+			// knows. The imported question still has its source URL.
+			insert = insert.Clauses(clause.OnConflict{
+				Columns:   []clause.Column{{Name: "source"}, {Name: "license_type"}, {Name: "remote_id"}},
+				DoNothing: true,
+			})
+		}
+		result := insert.Create(&values)
+		if err := result.Error; err != nil {
 			if translator, ok := tx.Dialector.(gorm.ErrorTranslator); ok &&
 				errors.Is(translator.Translate(err), gorm.ErrDuplicatedKey) {
-				return fmt.Errorf("%w: bảng %s có bản ghi vi phạm ràng buộc duy nhất", ErrArchiveConflict, table.name)
+				return 0, fmt.Errorf("%w: bảng %s có bản ghi vi phạm ràng buộc duy nhất", ErrArchiveConflict, table.name)
 			}
-			return fmt.Errorf("import %s: %w", table.name, err)
+			return 0, fmt.Errorf("import %s: %w", table.name, err)
 		}
+		count += int(result.RowsAffected)
 	}
-	return nil
+	return count, nil
 }
 
 func archiveValue(column string, value *string) (any, error) {

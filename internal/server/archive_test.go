@@ -2,15 +2,18 @@ package server_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
 
+	answer "github.com/han/go-ecommerce/internal/answer/model"
 	auth "github.com/han/go-ecommerce/internal/auth/model"
 	"github.com/han/go-ecommerce/internal/database"
 	"github.com/han/go-ecommerce/internal/learning"
 	question "github.com/han/go-ecommerce/internal/question/model"
 	"github.com/han/go-ecommerce/internal/server"
+	test "github.com/han/go-ecommerce/internal/test/model"
 )
 
 func TestLearningArchiveTransfer(t *testing.T) {
@@ -135,5 +138,105 @@ func TestLearningArchiveTransfer(t *testing.T) {
 	requireNoError(t, target.Create(&newLesson).Error)
 	if newLesson.ID <= lesson.ID {
 		t.Fatalf("sequence was not advanced: new ID %d, imported ID %d", newLesson.ID, lesson.ID)
+	}
+}
+
+func TestLearningArchiveCopyWithConflictingIDs(t *testing.T) {
+	source, destination := setup(t), setup(t)
+	srcCategory, err := source.service.SaveCategory(0, learning.CategoryInput{Name: "Chủ đề từ máy local", Type: "SIGN"})
+	requireNoError(t, err)
+	dstCategory, err := destination.service.SaveCategory(0, learning.CategoryInput{Name: "Chủ đề của server", Type: "SIGN"})
+	requireNoError(t, err)
+	if srcCategory.ID != dstCategory.ID {
+		t.Fatal("test requires conflicting category IDs")
+	}
+	sourceSign, err := source.service.SaveRoadSign(0, learning.RoadSignInput{
+		Code: "LOCAL-EXAMPLE", Name: "Biển báo minh họa local", Image: "/media/gplx/example.png",
+		Meaning: "Dữ liệu kiểm thử", SignType: "WARNING", LicenseType: "A1", CategoryID: srcCategory.ID, Published: true,
+	})
+	requireNoError(t, err)
+	destSign, err := destination.service.SaveRoadSign(0, learning.RoadSignInput{
+		Code: "SERVER-EXAMPLE", Name: "Biển báo minh họa server", SignType: "WARNING", LicenseType: "A1", CategoryID: dstCategory.ID,
+	})
+	requireNoError(t, err)
+	localQuestion := source.input
+	localQuestion.CategoryID = srcCategory.ID
+	localQuestion.RoadSignID = &sourceSign.ID
+	localQuestion.Title = "Câu hỏi mẫu từ máy local"
+	_, err = source.service.SaveQuestion(source.questions[0].ID, localQuestion)
+	requireNoError(t, err)
+	template := learning.ExamTemplate{
+		Name: "Cấu hình mẫu local", LicenseType: "A1",
+		Config: learning.GenerateInput{Quotas: []learning.Quota{{CategoryID: srcCategory.ID, Count: 1}}},
+	}
+	requireNoError(t, source.db.Create(&template).Error)
+
+	for _, side := range []*fixture{source, destination} {
+		requireNoError(t, side.db.Create(&learning.CrawlRecord{
+			Source: "archive-test", LicenseType: "A1", RemoteID: 1, QuestionID: side.questions[0].ID,
+			Fingerprint: "test-only",
+		}).Error)
+	}
+	const path = "/api/v1/admin/learning-archive"
+	sourceToken, err := source.jwt.GenerateAccessToken(source.admin.ID)
+	requireNoError(t, err)
+	destToken, err := destination.jwt.GenerateAccessToken(destination.admin.ID)
+	requireNoError(t, err)
+	exported := request(t, server.NewRouter(source.db, source.jwt), sourceToken, http.MethodGet, path, nil)
+	if exported.Code != http.StatusOK {
+		t.Fatalf("export: %d %s", exported.Code, exported.Body.String())
+	}
+	router := server.NewRouter(destination.db, destination.jwt)
+	payload := json.RawMessage(exported.Body.Bytes())
+	if res := request(t, router, destToken, http.MethodPost, path, payload); res.Code != http.StatusConflict ||
+		!strings.Contains(res.Body.String(), "bảng categories, ID ") {
+		t.Fatalf("expected category conflict: %d %s", res.Code, res.Body.String())
+	}
+	requireNoError(t, destination.db.Model(destSign).Update("code", sourceSign.Code).Error)
+	if res := request(t, router, destToken, http.MethodPost, path+"?mode=copy", payload); res.Code != http.StatusConflict ||
+		!strings.Contains(res.Body.String(), "biển báo") {
+		t.Fatalf("unsafe sign reuse: %d %s", res.Code, res.Body.String())
+	}
+	requireNoError(t, destination.db.Model(destSign).Update("code", "SERVER-EXAMPLE").Error)
+	if res := request(t, router, destToken, http.MethodPost, path+"?mode=copy", payload); res.Code != http.StatusCreated ||
+		!strings.Contains(res.Body.String(), `"questions":2`) || !strings.Contains(res.Body.String(), `"crawl_records":0`) {
+		t.Fatalf("copy: %d %s", res.Code, res.Body.String())
+	}
+	if res := request(t, router, destToken, http.MethodPost, path+"?mode=copy", payload); res.Code != http.StatusOK ||
+		!strings.Contains(res.Body.String(), `"questions":0`) {
+		t.Fatalf("repeat copy: %d %s", res.Code, res.Body.String())
+	}
+
+	var copied question.Question
+	requireNoError(t, destination.db.Preload("Category").Preload("RoadSign").Preload("Answers").
+		Where("title = ?", localQuestion.Title).First(&copied).Error)
+	if copied.ID <= destination.questions[1].ID || copied.CategoryID == dstCategory.ID ||
+		copied.Category.Name != srcCategory.Name || copied.RoadSign == nil || copied.RoadSign.ID == destSign.ID ||
+		copied.RoadSign.CategoryID != copied.CategoryID || len(copied.Answers) != 2 {
+		t.Fatal("copied question, sign and answers are not linked to the copied category")
+	}
+	var archived answer.Answer
+	requireNoError(t, destination.db.Unscoped().Where("question_id = ? AND deleted_at IS NOT NULL", copied.ID).First(&archived).Error)
+	if archived.Label != fmt.Sprintf("archived-%d", archived.ID) || archived.Order != -int(archived.ID) {
+		t.Fatal("copied archived answer still uses its old ID")
+	}
+	var importedTemplate learning.ExamTemplate
+	requireNoError(t, destination.db.Where("name = ?", template.Name).First(&importedTemplate).Error)
+	if importedTemplate.Config.Quotas[0].CategoryID != copied.CategoryID {
+		t.Fatal("template quota has the old category ID")
+	}
+	var copiedLinks []test.TestQuestion
+	requireNoError(t, destination.db.Where("test_id > ?", destination.test.ID).Find(&copiedLinks).Error)
+	if len(copiedLinks) != 2 {
+		t.Fatalf("expected two copied test links, got %d", len(copiedLinks))
+	}
+	for _, link := range copiedLinks {
+		if link.QuestionID <= destination.questions[1].ID {
+			t.Fatal("copied test references an original destination question")
+		}
+	}
+	requireNoError(t, destination.db.First(dstCategory, dstCategory.ID).Error)
+	if dstCategory.Name != "Chủ đề của server" {
+		t.Fatal("copy overwrote an existing category")
 	}
 }

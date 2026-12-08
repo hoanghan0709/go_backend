@@ -57,6 +57,7 @@ Quy trình: **tạo chủ đề → tạo câu và đáp án → bổ sung lời
 - Sinh đề yêu cầu đủ câu đã xuất bản theo từng chủ đề và số câu điểm liệt; backend trả lý do nếu thiếu.
 - Import tối đa 500 câu/5 MiB. Chọn một trong hai nguồn file/nội dung dán. Một dòng lỗi sẽ hoàn tác toàn lô. Import lại có thể tạo dữ liệu trùng.
 - Để chuyển cả ngân hàng, bấm **Xuất học liệu** ở trang admin nguồn. Trên máy chủ đích, vào cùng tab, chọn tệp `hoc-lieu.json` và bấm **Nhập bản sao**. Tệp tối đa 64 MiB. Bản ghi trùng ID và nội dung được bỏ qua. Nếu có xung đột ID hoặc đáp án và danh sách câu trong đề không khớp, toàn bộ lần nhập sẽ dừng. Bản sao giữ ID, đáp án và đường dẫn ảnh. Tài khoản, phiên đăng nhập, lịch sử học thi và tệp ảnh nằm ngoài bản sao.
+- Nếu hai máy có cùng ID nhưng khác nội dung, chọn **Nhập với ID mới**. Câu hỏi, đáp án, đề thi và các liên kết trong bản nhập sẽ dùng ID ở máy đích. Các chủ đề và biển báo trùng khớp có thể được dùng lại. Nếu cùng mã và hạng biển báo nhưng nội dung khác, thao tác báo xung đột. Gửi lại đúng tệp đã nhập bằng chế độ này không tạo thêm bản sao. Một bản xuất khác có thể thêm học liệu tương tự.
 
 ## Xuất bản nhiều câu hỏi
 

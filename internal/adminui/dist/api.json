@@ -123,7 +123,7 @@
     "access": "Admin",
     "method": "POST",
     "path": "/api/v1/admin/learning-archive",
-    "note": "Nhập học liệu còn thiếu từ tệp JSON, tối đa 64 MiB. Bản ghi trùng khớp được bỏ qua. Trả 409 và hoàn tác toàn bộ nếu có xung đột."
+    "note": "Nhập học liệu từ tệp JSON tối đa 64 MiB. Mặc định giữ ID và bổ sung phần còn thiếu. Với ?mode=copy, cấp ID mới và đổi các liên kết để giữ nguyên dữ liệu đích. Trả 409 và hoàn tác nếu không xử lý được xung đột."
   },
   {
     "group": "Ngân hàng câu hỏi",

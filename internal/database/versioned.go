@@ -30,6 +30,10 @@ func migrateLearnerFeatures(tx *gorm.DB) error {
 			version: "20261206_revoked_access_tokens",
 			models:  []interface{}{&auth.RevokedAccessToken{}},
 		},
+		{
+			version: "20261208_archive_import_receipts",
+			models:  []interface{}{&learning.ArchiveImportReceipt{}},
+		},
 	}
 	for _, migration := range migrations {
 		var applied int64
