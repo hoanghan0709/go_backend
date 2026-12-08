@@ -69,6 +69,10 @@ func TestLearnerCollectionsPreferencesAndPracticeSessions(t *testing.T) {
 	if page.Total != 1 {
 		t.Fatal("curated question not listed")
 	}
+	run(admin, "GET", "/admin/common-mistakes?license_type=A1", nil, 200, &page)
+	if page.Total != 1 || len(page.Data) != 1 || page.Data[0]["id"] != float64(q.ID) {
+		t.Fatalf("unexpected admin collection: %+v", page)
+	}
 
 	var prefs learning.StudyPreferences
 	run(learner, "GET", "/me/preferences", nil, 200, &prefs)
@@ -123,6 +127,15 @@ func TestLearnerCollectionsPreferencesAndPracticeSessions(t *testing.T) {
 	if availability.PublishedQuestions != 2 || availability.PublishedTests != 1 {
 		t.Fatalf("unexpected availability: %+v", availability)
 	}
+	collectionPath := "/admin/common-mistakes/" + qid
+	run(learner, "DELETE", collectionPath, nil, 403, nil)
+	run(admin, "DELETE", collectionPath, nil, 204, nil)
+	run(admin, "DELETE", collectionPath, nil, 204, nil)
+	run(learner, "GET", "/practice/common-mistakes?license_type=A1", nil, 200, &page)
+	if page.Total != 0 || len(page.Data) != 0 {
+		t.Fatalf("removed question still visible: %+v", page)
+	}
+	run(admin, "GET", "/admin/questions/"+qid, nil, 200, nil)
 
 	var feedback learning.Feedback
 	run(learner, "POST", "/feedback", map[string]interface{}{"question_id": q.ID, "reason": "Ảnh", "description": "Cần kiểm tra ảnh"}, 201, &feedback)

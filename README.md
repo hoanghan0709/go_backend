@@ -4,35 +4,12 @@ Xem [hướng dẫn dự án](read_me.md), [tài liệu API](docs/API.md) và [t
 
 Trang quản trị local: **http://localhost:8080/admin/**. Xem [hướng dẫn chạy và cấp quyền admin](docs/ADMIN_LOCAL.md) và [danh sách chức năng + REST API kèm chú thích](docs/CHUC_NANG_VA_REST_API.md).
 
-## Triển khai backend trên Cloudflare Workers & Pages
+## Triển khai backend trên Railway bằng Railpack
 
-Worker `driving-license-api` chuyển tiếp toàn bộ request đến một Cloudflare Container chạy `cmd/server` trên cổng 8080. Worker kiểm tra `/health` trước khi chuyển tiếp traffic và container được dừng sau 5 phút không hoạt động. Phần React được triển khai riêng. [Cloudflare Containers](https://developers.cloudflare.com/containers/)
+1. Kết nối Railway với repo backend `go-backend` và giữ **Root Directory** mặc định `/`. Nếu backend nằm trong một monorepo, đặt **Root Directory** thành `/go-backend` và **Config File Path** thành `/go-backend/railway.json`. [Cấu hình build trên Railway](https://docs.railway.com/builds/build-configuration)
+2. Trong **Variables** của service backend, đặt `DATABASE_URL` thành chuỗi kết nối PostgreSQL. Nếu service PostgreSQL trên Railway có tên `Postgres`, dùng `${{Postgres.DATABASE_URL}}`. Đặt thêm `JWT_SECRET` bằng một giá trị ngẫu nhiên riêng cho môi trường triển khai. [Biến tham chiếu trên Railway](https://docs.railway.com/variables)
+3. Triển khai service. Railpack build `./cmd/server` và server lắng nghe trên cổng `PORT` do Railway cấp khi `LISTEN_ADDR` chưa được đặt. Railway gọi `/health` để kiểm tra lúc khởi động. Sau khi tạo domain, kiểm tra bằng `curl -fsS https://<domain>/health`. [Healthcheck trên Railway](https://docs.railway.com/deployments/healthchecks)
 
-Từ thư mục `go-backend`, dùng Node.js 22.12 trở lên và bật Docker. Cloudflare yêu cầu tài khoản Workers Paid. Chuẩn bị PostgreSQL mà container có thể kết nối qua mạng và dùng URL có TLS theo hướng dẫn của nhà cung cấp. Server tạo schema khi khởi động. Nếu cần dùng dữ liệu đang có trong SQLite, nhập dữ liệu được phép sử dụng vào PostgreSQL trước khi mở API cho người dùng.
+Server tạo schema PostgreSQL khi khởi động. Nếu cần dữ liệu hiện có trong SQLite, nhập dữ liệu được phép sử dụng vào PostgreSQL riêng. Build mặc định đóng gói server và tài nguyên nhúng. Các câu hỏi có ảnh cần URL ảnh từ nguồn được phép sử dụng hoặc thư mục media được cung cấp khi triển khai.
 
-Tạo `.env.cloudflare` chỉ chứa hai biến dưới đây và thay giá trị mẫu bằng thông tin môi trường triển khai.
-
-```dotenv
-DATABASE_URL="postgresql://user:password@db.example.com:5432/driving_license?sslmode=require"
-JWT_SECRET="replace-with-a-long-random-secret"
-```
-
-```bash
-npm ci
-npx wrangler login
-npx wrangler deploy --secrets-file .env.cloudflare
-curl -fsS 'https://driving-license-api.<workers-subdomain>.workers.dev/health'
-```
-
-Thay `<workers-subdomain>` bằng subdomain từ kết quả deploy. Khi backend sẵn sàng, `/health` trả về `{"status":"ok"}`. [Secrets trong Workers](https://developers.cloudflare.com/workers/configuration/secrets/)
-
-### Kiểm tra local
-
-Tạo `.dev.vars` với hai biến trên cho PostgreSQL dev và dùng địa chỉ DB truy cập được từ Docker. Với PostgreSQL trên máy chạy Docker Desktop, dùng `host.docker.internal` thay cho `localhost` trong URL.
-
-```bash
-npx wrangler dev
-curl -fsS http://localhost:8787/health
-```
-
-Image mặc định chỉ chứa server Go và tài nguyên nhúng sẵn trong server. Các câu hỏi tham chiếu `/media/gplx/…` cần URL ảnh từ nguồn được phép sử dụng hoặc cần đưa các ảnh có quyền phân phối vào `/app/cmd/data/media/gplx/` khi đóng gói. Nếu React nằm trên domain khác, dùng reverse proxy cùng origin cho API hoặc cấu hình CORS rõ ràng cho origin của React.
+Nếu React nằm trên domain khác, dùng reverse proxy cùng origin cho API hoặc cấu hình CORS rõ ràng cho origin của React.

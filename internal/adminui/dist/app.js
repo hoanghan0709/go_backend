@@ -6,12 +6,14 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const licenses = ['A1','A','B1','B','C1','C','D1','D2','D','BE','C1E','CE','D1E','D2E','DE'];
 const categoryTypes=['UNCATEGORIZED','CONCEPT','RULE','SIGN','SA_HINH','CULTURE','TECHNIQUE','STRUCTURE'];
 const signTypes=['PROHIBITION','WARNING','MANDATORY','INFORMATION','SUPPLEMENTARY','OTHER'];
-const titles = {signs:'Học biển báo',templates:'Cấu hình đề random',overview:'Tổng quan',questions:'Ngân hàng câu hỏi',categories:'Chủ đề',tests:'Đề thi',import:'Nhập dữ liệu',api:'Danh mục API'};
+const titles = {signs:'Học biển báo',templates:'Cấu hình đề random',overview:'Tổng quan',questions:'Ngân hàng câu hỏi','common-mistakes':'Câu hay sai',categories:'Chủ đề',tests:'Đề thi',import:'Nhập dữ liệu',api:'Danh mục API'};
 let session = null;
 try { session = JSON.parse(sessionStorage.getItem('driving-admin')); } catch { sessionStorage.removeItem('driving-admin'); }
 let view = 'overview', page = 1, categories = [], rows = [], filters = {}, renderVersion = 0, refreshPromise, toastTimer;
 let publishSelection = new Set(), publishResult = null, publishing = false;
 let editing = null, selected = new Map(), pickerPage = 1;
+let commonMistakesSource = 'selected', changingCommonMistake = false;
+const commonMistakesAPI = '/api/v1/admin/common-mistakes';
 function remember(value) { session = value; if (value) sessionStorage.setItem('driving-admin', JSON.stringify(value)); else sessionStorage.removeItem('driving-admin'); }
 function logout() { publishSelection.clear(); publishResult=null; remember(null); renderVersion++; $('#editor').close(); $('#workspace').hidden = true; $('#login-screen').hidden = false; $('#login-form').reset(); }
 function notify(message) { $('#toast').textContent = message; $('#toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').hidden = true, 6000); }
@@ -71,7 +73,12 @@ $('#login-form').addEventListener('submit', event => {event.preventDefault(); bu
 }, $('#login-error'));});
 $('#logout').onclick = logout;
 $$('[data-nav]').forEach(b => b.onclick = () => busy(b,()=>navigate(b.dataset.nav)));
-async function navigate(next) {publishSelection.clear(); publishResult=null; view=next; page=1; filters={}; await render();}
+async function navigate(next) {
+ publishSelection.clear(); publishResult=null; view=next; page=1;
+ filters=next==='common-mistakes'?{license_type:'A1'}:{};
+ commonMistakesSource='selected';
+ await render();
+}
 async function render() {
  const version = ++renderVersion, current = view;
  $('#breadcrumb').textContent=titles[current];
@@ -82,6 +89,7 @@ async function render() {
   if (current==='overview') html=await overview();
   if (current==='categories') html=await categoryList();
   if (current==='questions'||current==='tests') html=await recordList(current);
+  if (current==='common-mistakes') html=await commonMistakesPage();
   if (current==='signs'||current==='templates')html=await mobileAdminList(current);
   if (current==='import') html=importPage();
   if (current==='api') html=await apiPage();
@@ -116,6 +124,88 @@ async function recordList(kind) {
  html+=isQ?`<div class="table-wrap"><table><thead><tr><th><input id="select-question-page" type="checkbox" aria-label="Chọn tất cả câu nháp trên trang"></th><th>Câu hỏi</th><th>Phân loại</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>${rows.map(q=>`<tr><td><input type="checkbox" data-publish-id="${q.id}" aria-label="Chọn câu hỏi ${q.id}" ${q.published?'disabled title="Câu đã xuất bản"':''} ${publishSelection.has(q.id)&&!q.published?'checked':''}></td><td class="title"><strong>${esc(q.title)}</strong><small>#${q.id} · ${esc(q.content.length>125?q.content.slice(0,125)+'…':q.content)}</small></td><td><span class="badge">${esc(q.license_type)}</span> ${q.is_critical?'<span class="badge critical">Điểm liệt</span>':''}<br><small>${esc(q.category?.name||'')}</small></td><td>${badge(q.published)}</td><td>${rowActions(q.id)}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Không có câu hỏi phù hợp. Thử đổi bộ lọc hoặc thêm câu hỏi mới.</td></tr>'}</tbody></table></div>`:testTable(rows);
  return html+pager(data.total);
 }
+async function commonMistakesPage() {
+ const showBank = commonMistakesSource === 'bank';
+ const params = new URLSearchParams({...filters, page, limit:20});
+ if (showBank) params.set('published', 'true');
+ const result = await request(`${showBank ? '/api/v1/admin/questions' : commonMistakesAPI}?${params}`);
+ const questions = result.data || [];
+ const included = showBank && questions.length ? await commonMistakeIDs(params) : new Set();
+ const categoryNames = new Map(categories.map(category => [category.id, category.name]));
+ const tableRows = questions.map(question => {
+  const id = esc(question.id);
+  const title = esc(question.title || question.content);
+  const content = question.title && question.content !== question.title ? `<small>${esc(question.content)}</small>` : '';
+  const category = esc(question.category?.name || categoryNames.get(question.category_id) || 'Chưa rõ chủ đề');
+  let button = actionButton('remove-common-mistake', 'Loại bỏ', `data-id="${id}" class="danger" aria-label="Loại bỏ câu #${id}"`);
+  if (showBank) {
+   button = included.has(question.id)
+    ? '<span class="badge live">Đã thêm</span>'
+    : actionButton('add-common-mistake', 'Thêm', `data-id="${id}" aria-label="Thêm câu #${id}"`);
+  }
+  return `<tr><td class="common-mistake-question"><strong>${title}</strong>${content}<small>ID #${id}</small></td><td>${category}</td><td><div class="row-actions">${button}</div></td></tr>`;
+ }).join('');
+ const empty = showBank || filters.search || filters.category_id
+  ? 'Không có câu hỏi phù hợp với bộ lọc.'
+  : 'Chưa có câu dễ nhầm cho hạng này. Mở Ngân hàng đã xuất bản để thêm câu.';
+ return `<div class="page-heading"><div><h1>Câu hay sai</h1><p>Chọn các câu đã xuất bản để hiển thị trong mục Câu dễ nhầm của người học.</p></div></div>
+ <div class="common-mistakes-sources" aria-label="Nguồn câu hỏi" role="group">
+  ${actionButton('common-mistakes-selected', 'Đã chọn', `aria-pressed="${!showBank}"`)}
+  ${actionButton('common-mistakes-bank', 'Ngân hàng đã xuất bản', `aria-pressed="${showBank}"`)}
+ </div>
+ <form id="filters" class="toolbar common-mistakes-filters">
+  <label>Tìm câu hỏi<input name="search" value="${esc(filters.search || '')}" placeholder="Nội dung hoặc tiêu đề câu hỏi"></label>
+  <label>Hạng bằng<select name="license_type">${options(licenses, filters.license_type)}</select></label>
+  <label>Chủ đề<select name="category_id">${options(categories.map(c => [c.id, c.name]), filters.category_id, 'Tất cả chủ đề')}</select></label>
+  <button type="submit">Lọc dữ liệu</button>
+ </form>
+ <div class="table-wrap"><table class="common-mistakes-table">
+  <thead><tr><th scope="col">Câu hỏi</th><th scope="col">Chủ đề</th><th scope="col">Thao tác</th></tr></thead>
+  <tbody>${tableRows || `<tr><td colspan="3" class="empty">${empty}</td></tr>`}</tbody>
+ </table></div>${pager(result.total)}`;
+}
+
+async function commonMistakeIDs(filtersForPage) {
+ const params = new URLSearchParams(filtersForPage);
+ params.delete('published');
+ const limit = 100;
+ params.set('page', '1');
+ params.set('limit', String(limit));
+ const first = await request(`${commonMistakesAPI}?${params}`);
+ const pages = [];
+ for (let next = 2; (next - 1) * limit < first.total; next++) {
+  params.set('page', String(next));
+  pages.push(request(`${commonMistakesAPI}?${params}`));
+ }
+ const results = [first, ...await Promise.all(pages)];
+ return new Set(results.flatMap(result => result.data.map(question => question.id)));
+}
+
+async function changeCommonMistake(button, add) {
+ if (changingCommonMistake) return;
+ const id = Number(button.dataset.id);
+ const version = renderVersion;
+ const lastQuestion = button.closest('tbody').rows.length === 1;
+ const buttons = $$('.common-mistakes-table button');
+ changingCommonMistake = true;
+ buttons.forEach(action => action.disabled = true);
+ try {
+  await request(`${commonMistakesAPI}/${id}`, add ? 'PUT' : 'DELETE');
+ } finally {
+  buttons.forEach(action => action.disabled = false);
+  changingCommonMistake = false;
+ }
+ if (!session) return;
+ notify(add ? `Đã thêm câu #${id} vào bộ câu hay sai.` : `Đã loại bỏ câu #${id} khỏi bộ câu hay sai.`);
+ if (view !== 'common-mistakes' || version !== renderVersion) return;
+ if (!add && lastQuestion && page > 1) page--;
+ await render();
+ if (renderVersion === version + 1) {
+  const nextAction = add ? 'add-common-mistake' : 'remove-common-mistake';
+  ($(`[data-action="${nextAction}"]`) || $('.common-mistakes-sources [aria-pressed="true"]'))?.focus();
+ }
+}
+
 function publishToolbar() {
  const result=publishResult;
  return `<section class="bulk-publish"><div><strong id="publish-count">Đã chọn ${publishSelection.size} câu</strong><p class="muted">Chọn câu nháp ở một hoặc nhiều trang (tối đa 500). Đổi bộ lọc sẽ bỏ lựa chọn.</p></div><div class="actions">${actionButton('clear-publish-selection','Bỏ chọn')}${actionButton('publish-selected','Xuất bản các câu đã chọn','class="primary"')}</div></section>`+
@@ -162,6 +252,17 @@ $('#content').addEventListener('submit',event=>{if(event.target.id!=='filters')r
 $('#content').addEventListener('click',event=>{const b=event.target.closest('[data-action]');if(!b)return;busy(b,()=>handleAction(b));});
 async function handleAction(b) {
  const action=b.dataset.action,id=Number(b.dataset.id);
+ if(action==='common-mistakes-selected'||action==='common-mistakes-bank'){
+  const source=action==='common-mistakes-bank'?'bank':'selected';
+  if(source===commonMistakesSource)return;
+  commonMistakesSource=source;
+  page=1;
+  const pending=render(), version=renderVersion;
+  await pending;
+  if(version===renderVersion)$(`.common-mistakes-sources [data-action="${action}"]`)?.focus();
+  return;
+ }
+ if(action==='add-common-mistake'||action==='remove-common-mistake')return changeCommonMistake(b,action==='add-common-mistake');
  if(action==='publish-selected')return publishQuestions();
  if(action==='clear-publish-selection'){publishSelection.clear();updatePublishSelection();return;}
  if(action==='reload')return render();

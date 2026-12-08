@@ -1,8 +1,5 @@
 {
   "dependencies": {
     "@supabase/server": "^1.9.2"
-  },
-  "devDependencies": {
-    "wrangler": "4.171.0"
   }
 }

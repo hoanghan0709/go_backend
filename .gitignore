@@ -7,8 +7,6 @@ bin/
 *.env
 .env.*
 !.env.example
-.dev.vars*
-.wrangler/
 
 # File cấu hình riêng của hệ điều hành
 .DS_Store
