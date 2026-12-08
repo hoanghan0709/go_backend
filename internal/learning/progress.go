@@ -28,6 +28,8 @@ type ExamTrend struct {
 	Passed       bool       `json:"passed"`
 }
 type Progress struct {
+	MasteredQuestionIDs  []uint             `json:"-"`
+	AttemptedQuestionIDs []uint             `json:"-"`
 	LicenseType          string             `json:"license_type"`
 	TotalQuestions       int                `json:"total_questions"`
 	AttemptedQuestions   int                `json:"attempted_questions"`
@@ -199,8 +201,10 @@ func (s *Service) ProgressFiltered(user uint, f Filter) (*Progress, error) {
 	for _, id := range questionIDs {
 		if e, ok := latestAll[id]; ok {
 			out.AttemptedQuestions++
+			out.AttemptedQuestionIDs = append(out.AttemptedQuestionIDs, id)
 			if e.correct {
 				out.MasteredQuestions++
+				out.MasteredQuestionIDs = append(out.MasteredQuestionIDs, id)
 			} else {
 				out.WrongQuestions++
 			}

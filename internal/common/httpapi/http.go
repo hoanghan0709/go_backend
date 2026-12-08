@@ -51,7 +51,7 @@ func Bind(c *gin.Context, out interface{}) bool {
 }
 func Filter(c *gin.Context) (learning.Filter, bool) {
 	f := learning.Filter{License: c.Query("license_type"), Search: c.Query("search"), Status: c.Query("status"), CategoryType: c.Query("category_type"), SignType: c.Query("sign_type")}
-	if f.Status != "" && f.Status != "DOING" && f.Status != "COMPLETED" && f.Status != "TIMEOUT" {
+	if f.Status != "" && f.Status != "DOING" && f.Status != "COMPLETED" && f.Status != "TIMEOUT" && f.Status != "CANCELLED" {
 		c.JSON(400, gin.H{"message": "invalid status"})
 		return f, false
 	}

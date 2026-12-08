@@ -1,6 +1,7 @@
 package dto
 
 type UserResponse struct {
+	EmailVerified      bool   `json:"email_verified"`
 	CurrentLicenseType string `json:"current_license_type"`
 	ID                 uint   `json:"id"`
 	Name               string `json:"name"`

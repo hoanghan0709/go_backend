@@ -187,17 +187,20 @@ func (s *Service) DeleteQuestion(id uint) error {
 }
 
 type Filter struct {
-	Status       string
-	CategoryType string
-	SignType     string
-	RoadSignID   uint
-	Published    *bool
-	Page         int
-	Limit        int
-	License      string
-	CategoryID   uint
-	Critical     *bool
-	Search       string
+	Outcome       string
+	StartedFrom   *time.Time
+	StartedBefore *time.Time
+	Status        string
+	CategoryType  string
+	SignType      string
+	RoadSignID    uint
+	Published     *bool
+	Page          int
+	Limit         int
+	License       string
+	CategoryID    uint
+	Critical      *bool
+	Search        string
 }
 
 func (f Filter) Bounds() (int, int) {
@@ -241,7 +244,34 @@ func filterQuestions(db *gorm.DB, f Filter) *gorm.DB {
 	return db
 }
 func (s *Service) Questions(f Filter, admin bool) ([]question.Question, int64, error) {
-	db := filterQuestions(s.DB.Model(&question.Question{}), f)
+	return s.listQuestions(s.DB.Model(&question.Question{}), f, admin)
+}
+
+func (s *Service) CollectionQuestions(f Filter, user uint, collection string) ([]question.Question, int64, error) {
+	db := s.DB.Model(&question.Question{})
+	switch collection {
+	case "bookmarks":
+		db = db.Where("id IN (?)", s.DB.Model(&Bookmark{}).Select("question_id").Where("user_id = ?", user))
+	case "common-mistakes":
+		db = db.Where("id IN (?)", s.DB.Model(&CommonMistake{}).Select("question_id"))
+	case "mastered", "unattempted":
+		progress, err := s.Progress(user, f.License)
+		if err != nil {
+			return nil, 0, err
+		}
+		if collection == "mastered" {
+			db = db.Where("id IN ?", progress.MasteredQuestionIDs)
+		} else if len(progress.AttemptedQuestionIDs) > 0 {
+			db = db.Where("id NOT IN ?", progress.AttemptedQuestionIDs)
+		}
+	default:
+		return nil, 0, Invalid("invalid question collection")
+	}
+	return s.listQuestions(db, f, false)
+}
+
+func (s *Service) listQuestions(db *gorm.DB, f Filter, admin bool) ([]question.Question, int64, error) {
+	db = filterQuestions(db, f)
 	if !admin {
 		db = db.Where("published = ?", true)
 	}
@@ -456,25 +486,28 @@ type PracticeAttempt struct {
 func (s *Service) Practice(user, qid, aid uint) (*PracticeAttempt, *question.Question, error) {
 	var attempt PracticeAttempt
 	var q question.Question
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Preload("Answers", func(db *gorm.DB) *gorm.DB { return db.Order("\"order\" ASC") }).Where("published = ?", true).First(&q, qid).Error; err != nil {
-			return err
-		}
-		found := false
-		correct := false
-		for _, a := range q.Answers {
-			if a.ID == aid {
-				found = true
-				correct = a.IsCorrect
-			}
-		}
-		if !found {
-			return Invalid(fmt.Sprintf("answer_id %d does not belong to question %d; choose an answer from this question", aid, qid))
-		}
-		attempt = PracticeAttempt{UserID: user, QuestionID: qid, CategoryID: q.CategoryID, LicenseType: string(q.LicenseType), AnswerID: aid, IsCorrect: correct}
-		return tx.Create(&attempt).Error
+	err := s.learnerWrite(user, func(tx *gorm.DB) error {
+		var err error
+		attempt, q, err = recordPractice(tx, user, qid, aid)
+		return err
 	})
 	return &attempt, &q, err
+}
+
+func recordPractice(tx *gorm.DB, user, qid, aid uint) (PracticeAttempt, question.Question, error) {
+	var attempt PracticeAttempt
+	var q question.Question
+	if err := tx.Preload("Answers", orderedPracticeAnswers).Where("published = ?", true).First(&q, qid).Error; err != nil {
+		return attempt, q, err
+	}
+	for _, a := range q.Answers {
+		if a.ID == aid {
+			attempt = PracticeAttempt{UserID: user, QuestionID: qid, CategoryID: q.CategoryID, LicenseType: string(q.LicenseType), AnswerID: aid, IsCorrect: a.IsCorrect}
+			err := tx.Create(&attempt).Error
+			return attempt, q, err
+		}
+	}
+	return attempt, q, Invalid(fmt.Sprintf("answer_id %d does not belong to question %d; choose an answer from this question", aid, qid))
 }
 
 // Validate business rules separately from HTTP tags: imports and direct service

@@ -25,7 +25,7 @@ func (s *Service) SetLicense(user uint, license string) (*auth.User, error) {
 		return nil, Invalid("invalid license_type")
 	}
 	var out auth.User
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.learnerWrite(user, func(tx *gorm.DB) error {
 		if err := tx.First(&out, user).Error; err != nil {
 			return err
 		}

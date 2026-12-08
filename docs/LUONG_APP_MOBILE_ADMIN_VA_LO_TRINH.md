@@ -1,6 +1,6 @@
 # Luồng tài khoản mới, API mobile/admin và kế hoạch hoàn thiện app
 
-Đối chiếu mã nguồn ngày **09/11/2026**. Tài liệu này mô tả backend hiện có; các đề xuất ở cuối **chưa được triển khai**. Không mô tả phạm vi pháp lý của từng hạng bằng.
+Cập nhật mã nguồn và hợp đồng API ngày **06/12/2026**. Tài liệu này mô tả backend hiện có; các đề xuất ở cuối **chưa được triển khai**. Không mô tả phạm vi pháp lý của từng hạng bằng.
 
 ## 0. Phạm vi đã có và cách đọc tài liệu
 
@@ -12,7 +12,7 @@ Rà soát trực tiếp router, handler, service/usecase, DTO, model, giao diệ
 | Client admin web | Đã có HTML/CSS/JavaScript tại `internal/adminui/dist`, được BE phục vụ ở `/admin/` | Đăng nhập admin, tổng quan nội dung, quản lý chủ đề/câu/đề/biển/template, import/crawl, bulk publish, tra API |
 | Client mobile learner | Chưa thấy mã nguồn ứng dụng mobile trong repository này | Các màn hình và xử lý ở mục 5 là đặc tả tích hợp với API đã có, chưa phải UI mobile đã hoàn thành |
 | Công cụ cấp quyền | Đã có `cmd/admin/main.go` | Chủ server đổi role cho tài khoản đã tồn tại; không có API để learner tự nâng quyền |
-| Tính năng mở rộng | Chưa triển khai theo phạm vi rà soát | Phân biệt rõ với chức năng hiện có bằng lộ trình ở mục 6 |
+| API bổ sung theo Figma | Đã có trong mã nguồn, xem mục 5.8 | Tài khoản, lưu câu, phiên ôn, mục tiêu, hộp thông báo, hủy thi và phản hồi |
 
 Backend khởi động từ `cmd/server/main.go`, đọc `DATABASE_PATH` (mặc định `cmd/data/gorm.db`), `LISTEN_ADDR` (mặc định `:8080`) và `JWT_SECRET`; khởi tạo database/migration trước khi đăng ký router. SQLite bật foreign keys, busy timeout 5 giây và giới hạn một connection. Không suy ra mức chịu tải production từ cấu hình này.
 
@@ -235,7 +235,7 @@ Bảng này là hướng dẫn xây dựng client từ backend hiện có, khôn
 | Xem lịch sử | `/exams?license_type=A1` → chi tiết phiên | Truyền hạng rõ ràng; status lọc từng trạng thái. Random có test_id=null; không ép kiểu thành ID đề cố định |
 | Thi lại | Fixed: POST /exams với test_id; random: POST /exams/random với hạng và template phù hợp | Tạo phiên mới; nếu đề/template đã gỡ, báo không còn khả dụng. Random không bảo đảm bộ câu khác lần trước |
 | Tiến độ học | `/progress?license_type=A1` | Hiển thị mastered_questions/total_questions và completion_percentage; tải lại sau luyện/thi |
-| Đăng xuất | Hiện chỉ xóa token/cache local | Chưa có API thu hồi phiên logout; không mô tả xóa token local là vô hiệu hóa token trên server |
+| Đăng xuất | `POST /auth/logout` với refresh token rồi xóa token/cache local | Server thu hồi access token hiện tại và refresh token đã gửi. Client web cũ có thể vẫn chỉ xóa phiên local. |
 
 ### 5.1. Quy tắc thi và kết quả cần giữ đúng
 
@@ -361,30 +361,85 @@ Ngoài số đếm câu ở mục 5.2, BE hiện trả:
 - `suggested_category_id`: chủ đề có accuracy thấp nhất nếu nhỏ hơn 100%; có thể không có trường này. Đây là gợi ý đơn giản từ kết quả đã làm, chưa phải lịch ôn thông minh.
 - Khi cùng một câu có nhiều kết quả, số đếm hiện hành chọn sự kiện mới nhất theo thời gian; nếu trùng thời gian ưu tiên kết quả thi, sau đó ID lớn hơn trong cùng nguồn. Câu chưa làm không có sự kiện và nằm trong `unattempted_questions`.
 
+### 5.8. API bổ sung cho các màn hình Figma
+
+Các endpoint dưới đây đã nối vào router Go trong mã nguồn. Các đường dẫn `/api/v1/*` và thao tác tài khoản có ghi “Bearer” cần access token. Các danh sách có phân trang theo quy ước ở mục 1.1.
+
+#### Tài khoản và email
+
+| Method và đường dẫn | Request và kết quả |
+|---|---|
+| `PATCH /api/v1/me` | Bearer. Gửi ít nhất một trong `name`, `avatar_url`. Dùng URL HTTPS hoặc chuỗi rỗng để gỡ ảnh. Trả hồ sơ 200. Email và role không chỉnh được ở API này. |
+| `POST /auth/email/verification` | Bearer. Body rỗng. Trả 202 khi tiếp nhận yêu cầu, kể cả email đã xác minh hoặc vừa gửi. |
+| `POST /auth/email/verify` | Bearer. Gửi `{"token":"<mã trong email>"}`. Trả 204. Sau đó gọi `GET /api/v1/me` để đọc `email_verified`. |
+| `POST /auth/password/forgot` | Công khai. Gửi `{"email":"learner@example.com"}`. Response 202 không xác nhận email có tài khoản hay không. |
+| `POST /auth/password/reset` | Công khai. Gửi `{"token":"<mã trong email>","new_password":"<mật khẩu mới>"}`. Trả 204. |
+| `POST /auth/password/change` | Bearer. Gửi `current_password` và `new_password`. Trả 204, hoặc 403 nếu sai mật khẩu hiện tại. |
+| `POST /auth/logout` | Bearer. Gửi `{"refresh_token":"<refresh token hiện tại>"}`. Trả 204. Dừng mọi refresh đang chạy trước khi gọi, rồi xóa token và cache local. |
+| `DELETE /api/v1/me` | Bearer. Gửi `{"password":"<mật khẩu hiện tại>"}`. Trả 204, hoặc 403 nếu sai mật khẩu. Chỉ gọi sau màn xác nhận xóa. |
+
+Mã email dùng một lần, hết hạn sau 30 phút. Yêu cầu gửi cách nhau ít nhất 60 giây theo tài khoản và mục đích. Mã sai, hết hạn hoặc đã dùng trả 400. Xác minh email là tùy chọn với tài khoản hiện có. Cấu hình `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` và nếu cần `SMTP_USERNAME`/`SMTP_PASSWORD` theo `.env.example`. Dùng STARTTLS với cổng 587 hoặc TLS trực tiếp với 465. Nếu chưa cấu hình SMTP, thao tác gửi mã trả 503.
+
+Đổi/đặt lại mật khẩu vô hiệu hóa access token đã cấp trước đó và thu hồi toàn bộ refresh token. Logout vô hiệu hóa access token hiện tại và refresh token được gửi. Khi xóa tài khoản, backend ẩn danh hồ sơ, bỏ dữ liệu cá nhân phục vụ ôn tập, thông báo và phản hồi, chặn đăng nhập/refresh/API ngay, giữ các phiên thi đã chấm với ID nội bộ để thống kê và đóng bài đang làm mà không chấm.
+
+#### Tiến độ, tùy chọn học và thông báo
+
+| Method và đường dẫn | Request và kết quả |
+|---|---|
+| `GET /api/v1/progress/activity?license_type=A1` | Trả `days: [{date, answers}]` cho 7 ngày tính cả hôm nay, `today_answers`, `daily_goal`, `streak`, `timezone`. Dùng hạng đã chọn khi bỏ query. |
+| `GET /api/v1/me/preferences` | Đọc tùy chọn theo tài khoản. Mặc định `daily_goal=0`, `reminder_enabled=false`, `reminder_days=[]`, `theme="system"`. |
+| `PUT /api/v1/me/preferences` | Thay cả bộ tùy chọn, ví dụ `{"daily_goal":20,"reminder_enabled":true,"reminder_time":"19:30","reminder_days":[1,3,5],"theme":"dark"}`. Ngày 1 là thứ Hai, 7 là Chủ nhật. |
+| `GET /api/v1/notifications?unread=true` | Danh sách có `unread_count` trên tất cả thông báo của tài khoản. Sự kiện `EXAM_RESULT` có `exam_id` để mở chi tiết. |
+| `PUT /api/v1/notifications/:id/read` | Đánh dấu đã đọc, trả 204. Có thể gọi lại an toàn. |
+
+Hoạt động dùng ngày Việt Nam (UTC+7), tính các lần gửi đáp án ôn tập và đáp án đã chọn của bài thi khi kết thúc. Đây là số lượt trả lời, khác số câu riêng biệt của `/progress`. Chuỗi ngày tính từ hôm nay nếu có hoạt động, nếu chưa thì tính lùi từ hôm qua. Client đặt nhắc học trên thiết bị từ tùy chọn đã đồng bộ. Hộp thông báo server hiện phát sinh khi chấm bài thi, chưa có lịch gửi push.
+
+#### Thư viện, câu đã lưu và phiên ôn
+
+- `GET /api/v1/bookmarks`, `PUT /api/v1/bookmarks/:id`, `DELETE /api/v1/bookmarks/:id`. ID là ID câu hỏi. PUT/DELETE trả 204, có thể gọi lại an toàn. Câu bị thu hồi không xuất hiện trong danh sách.
+- `GET /api/v1/practice/common-mistakes` lấy bộ câu chọn lọc. Admin dùng `GET /api/v1/admin/common-mistakes` và `PUT /api/v1/admin/common-mistakes/:id` hoặc `DELETE /api/v1/admin/common-mistakes/:id` để chọn câu đã xuất bản. API `GET /api/v1/practice/wrong-questions` dùng cho câu sai riêng của tài khoản. Khi admin chưa chọn câu, bộ chọn lọc có thể rỗng.
+- `GET /api/v1/practice/questions/:id/history?page=1` trả lịch sử riêng của người học và `wrong_count` trên mọi trang. Lượt thi bỏ trống được tính sai và thiếu `answer_id`.
+- `GET /api/v1/license-types/:code/availability` trả số câu, đề cố định và mẫu đề ngẫu nhiên đã xuất bản. Dùng để hiển thị trạng thái chưa có nội dung; server vẫn kiểm tra ngân hàng và quota khi bắt đầu thi.
+- `GET /api/v1/practice/mastered-questions` và `GET /api/v1/practice/unattempted-questions` hỗ trợ bộ lọc câu hỏi đang có, trong đó có `category_id`, `category_type`, `license_type` và `search`. Trạng thái dựa trên kết quả gần nhất từ ôn tập và thi đã kết thúc.
+- `GET /api/v1/study-lessons` lấy bài học ghi nhớ đã xuất bản theo hạng. Admin dùng `GET|POST /api/v1/admin/study-lessons` và `PUT /api/v1/admin/study-lessons/:id` với `license_type`, `title`, `content`, `published` và `source_url` tùy chọn. `content` được hiển thị như văn bản. Bài học và bộ câu chọn lọc cần nội dung do admin chuẩn bị. Sa hình tiếp tục dùng ảnh học liệu của câu hỏi.
+
+| Method và đường dẫn | Request và kết quả |
+|---|---|
+| `POST /api/v1/practice/sessions?category_id=2&limit=15` | Gửi `{"mode":"topic"}`. Các mode khác gồm `critical`, `wrong`, `common-mistakes`, `exam-review`. Kèm `exam_id` khi ôn theo bài thi đã kết thúc của chính tài khoản. Trả 201. |
+| `GET /api/v1/practice/sessions` | Danh sách phiên của tài khoản; mặc định dùng hạng đã lưu. |
+| `GET /api/v1/practice/sessions/:id` | Trả `{session,questions}`. Dùng `session.position` (bắt đầu từ 0), `question_ids`, và `attempts` để khôi phục. Các câu bị thu hồi có thể thiếu trong `questions`; client bỏ qua ID đó khi điều hướng. |
+| `PUT /api/v1/practice/sessions/:id/position` | Gửi `{"position":0}`. |
+| `PUT /api/v1/practice/sessions/:id/answers/:question_id` | Gửi `{"answer_id":123}`. Mỗi câu ghi một kết quả trong phiên. Gửi lại cùng đáp án không tạo lượt trùng; đổi đáp án sau khi đã chấm trả 400. |
+| `POST /api/v1/practice/sessions/:id/complete` | Quay lại kết quả hoàn tất khi retry. Dùng `attempts` và `question_ids` để tổng kết. |
+
+Phiên ôn có tối đa 100 câu và lưu lựa chọn theo ID câu hỏi. Mode `exam-review` chọn câu sai hoặc bỏ trống từ bài thi đã chấm rồi lọc theo câu còn xuất bản. Khi xem lại chính bài thi, tiếp tục dùng snapshot ở `GET /api/v1/exams/:id` để hiển thị dữ liệu tại thời điểm thi.
+
+#### Hủy thi, lịch sử và phản hồi
+
+- Rời màn hình thi rồi mở lại qua `GET /api/v1/exams/:id`. Đồng hồ vẫn chạy theo `expires_at`. Gọi `POST /api/v1/exams/:id/cancel` khi người dùng xác nhận hủy hẳn. Bài trả trạng thái `CANCELLED`, không chấm, không mở đáp án và không tính vào tiến độ. Gọi hủy lại trả cùng kết quả. Nếu đã nộp hoặc hết giờ, API trả 409.
+- `GET /api/v1/exams?outcome=PASSED&from=2026-12-01&to=2026-12-06` lọc toàn bộ lịch sử trước khi phân trang. `outcome` nhận `PASSED` hoặc `FAILED`, chỉ áp dụng cho bài đã chấm. `from`/`to` là ngày bắt đầu bài thi, gồm cả hai ngày theo giờ Việt Nam. Dùng `status=CANCELLED` để xem bài đã hủy.
+- `POST /api/v1/feedback` nhận `reason`, `description`, `question_id` tùy chọn và `contact_email` tùy chọn. Có `question_id` là báo lỗi câu hỏi; bỏ trường đó để gửi góp ý chung. Trả 201. `GET /api/v1/feedback` xem yêu cầu đã gửi. Admin dùng `GET /api/v1/admin/feedback` và `PUT /api/v1/admin/feedback/:id/status` với `{"status":"RESOLVED"}`. Các trạng thái gồm `OPEN`, `REVIEWED`, `RESOLVED`.
+
+Migration `20261206_learner_features` chạy khi mở SQLite/PostgreSQL. Thay đổi schema là bổ sung. Trước khi triển khai sao lưu database. Nếu cần quay lại bản server trước, giữ bảng/cột mới để không mất dữ liệu đã ghi; riêng bài `CANCELLED` cần được cân nhắc khi rollback sang bộ lọc lịch sử cũ.
+
 ## 6. Đề xuất tính năng cần phát triển thêm
 
 Đây là kế hoạch đề xuất dựa trên khoảng trống của code hiện tại, chưa phải API đã tồn tại. Đường dẫn dưới đây nếu có là tên đề xuất, không được gọi từ app trước khi triển khai.
 
 | Ưu tiên | Tính năng | Phần cần bổ sung | Tiêu chí hoàn thành |
 |---|---|---|---|
-| P0 — trước phát hành rộng | Khôi phục tài khoản và quản lý phiên | Quên/đặt lại mật khẩu, đổi mật khẩu, logout thu hồi refresh token, quản lý thiết bị/phiên | User lấy lại tài khoản; logout server chặn refresh tiếp theo của phiên đó |
+| P0 | Quản lý thiết bị | Xem và thu hồi phiên theo thiết bị | Tài khoản kiểm soát thiết bị đã đăng nhập |
 | P0 | Chống tạo trùng khi retry | Idempotency key cho bắt đầu thi/random và lượt luyện | Cùng key và cùng payload chỉ ghi một kết quả; khác payload được phát hiện |
 | P0 | Kiểm tra ngân hàng trước xuất bản | API kiểm tra readiness theo hạng/template và báo thiếu quota/điểm liệt trên admin | Admin biết chính xác nhóm thiếu; UI mobile có trạng thái khả dụng rõ ràng |
 | P0 | Vận hành và bảo vệ dịch vụ | Giới hạn request đăng nhập/refresh, giám sát lỗi, backup và thử phục hồi dữ liệu | Có quan sát lỗi và quy trình khôi phục đã kiểm tra |
 | P1 — hoàn thiện trải nghiệm | Dashboard tổng hợp | Đề xuất `GET /api/v1/dashboard` trả tiến độ, nội dung gợi ý và bài đang làm theo hạng | Giảm số request; định nghĩa rõ mỗi khối và trạng thái rỗng |
-| P1 | Ghi chú và bookmark cá nhân | CRUD note/bookmark theo user+câu, danh sách và xuất Markdown nếu cần | Không lộ ghi chú giữa user; xử lý được câu bị xóa/ngừng xuất bản |
-| P1 | Bình luận/báo lỗi câu hỏi | CRUD comment, báo nội dung sai và luồng admin duyệt/phản hồi | Có quyền sửa/xóa, phân trang, moderation và trạng thái xử lý |
 | P1 | Tiến độ học biển riêng | Đánh dấu đã đọc/đã thuộc biển; thống kê học liệu độc lập với câu luyện | Phân biệt “đã xem biển” và “đã trả lời đúng câu liên quan” |
-| P1 | Ôn tập thông minh | Lịch ôn theo câu yếu, số lần sai và khoảng cách ôn; phiên ôn có trạng thái | Có kế hoạch ôn riêng theo user/hạng, tiếp tục được sau khi đóng app |
-| P1 | Quản lý phiên đang thi | Chính sách tiếp tục/hủy bài, giới hạn phiên đồng thời và worker timeout | Client có hành vi rõ khi bắt đầu bài mới; bài hết hạn được đóng tự động |
 | P1 | Học offline và đồng bộ | Gói nội dung có version, đồng bộ lượt luyện, xử lý xung đột và idempotency | Không mất/nhân đôi lượt luyện; quy định rõ thi nào cần online |
 | P1 | Quản lý ảnh/học liệu | Upload ảnh, metadata, giới hạn kích thước, lưu trữ và dọn file | Admin không phải nhập đường dẫn ảnh thủ công; ảnh ổn định trên mobile |
 | P2 — mở rộng | Quản trị người dùng và audit | Danh sách user, phân quyền kiểm soát, nhật ký sửa/xuất bản dữ liệu | Truy vết được ai thay nội dung và lúc nào |
-| P2 | Hồ sơ và dữ liệu cá nhân | Sửa hồ sơ, avatar, xuất/xóa tài khoản và dữ liệu theo chính sách sản phẩm | Luồng rõ ràng, có xử lý các dữ liệu liên quan |
-| P2 | Nhắc học và mục tiêu | Lịch học, mục tiêu, thông báo với tùy chọn bật/tắt | User chủ động chọn lịch, tránh gửi trùng |
 | P2 | Quản lý phiên bản ngân hàng | Nguồn, ngày hiệu lực, kiểm duyệt và cập nhật bộ đề | Người biên tập kiểm tra được nguồn; snapshot cũ vẫn tái hiện đúng |
 
-**Lộ trình đề xuất:** hoàn thành app online bằng API hiện có và checklist ở mục 5; ưu tiên P0 trước phát hành rộng; sau đó thêm note/bookmark, tiến độ biển và dashboard; offline và ôn tập thông minh triển khai khi đã chốt quy tắc đồng bộ.
+**Lộ trình đề xuất:** hoàn thành app online bằng API hiện có và checklist ở mục 5; ưu tiên P0 trước phát hành rộng; sau đó thêm ghi chú, tiến độ biển và dashboard; offline và ôn tập thông minh triển khai khi đã chốt quy tắc đồng bộ.
 
 ## 7. Nguồn đối chiếu trong repository
 
@@ -401,4 +456,10 @@ Ngoài số đếm câu ở mục 5.2, BE hiện trả:
 
 Những hành vi được bộ test hiện có kiểm tra gồm đăng ký/refresh và phân quyền; quyền sở hữu phiên; snapshot; tiếp tục/bỏ chọn/nộp lại; timeout/điểm liệt; import rollback; sinh đề/luyện/tiến độ; hạng mặc định và đổi hạng; biển báo/random; chọn câu phân trang; bulk publish; catalog API và tài nguyên admin; migration database.
 
-Giới hạn xác minh: chưa chạy ứng dụng mobile, chưa kiểm thử thao tác admin bằng trình duyệt, chưa kiểm tra server triển khai hoặc crawl nguồn thật. Test API/tài nguyên admin không thay thế kiểm thử UI đầu cuối. Lần cập nhật này chỉ sửa tài liệu, giữ các thay đổi mã nguồn có sẵn của working tree.
+Giới hạn xác minh: chưa chạy ứng dụng mobile, chưa kiểm thử thao tác admin bằng trình duyệt, chưa kiểm tra server triển khai hoặc crawl nguồn thật. Test API/tài nguyên admin không thay thế kiểm thử UI đầu cuối. Mục kiểm tra này ghi lại lần rà soát trước khi bổ sung các API ở mục 5.8.
+
+### 7.2. Kiểm thử API bổ sung ngày 06/12/2026
+
+- Backend đạt `go test ./...` với SQLite tạm và `go vet ./...`. Gói `internal/server` đạt kiểm thử tích hợp trên PostgreSQL tạm.
+- Frontend đạt lint, typecheck, build và 5 kịch bản Playwright trên Chrome, gồm hiển thị bài đã hủy trong lịch sử.
+- Kiểm thử email dùng bộ gửi giả lập để kiểm tra mã dùng một lần và thu hồi phiên qua API. Giao nhận email thực tế cần SMTP của môi trường triển khai.

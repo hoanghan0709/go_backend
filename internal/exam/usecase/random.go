@@ -3,6 +3,7 @@ package usecase
 import (
 	"encoding/json"
 	"errors"
+	authrepo "github.com/han/go-ecommerce/internal/auth/repository"
 	"github.com/han/go-ecommerce/internal/common/enums"
 	exam "github.com/han/go-ecommerce/internal/exam/model"
 	"github.com/han/go-ecommerce/internal/learning"
@@ -23,6 +24,9 @@ type RandomRequest struct {
 // session is left if the bank has insufficient data or an invalid answer set.
 func (u *Usecase) StartRandom(user uint, in RandomRequest) (out *View, err error) {
 	err = u.repo.Transaction(func(tx *gorm.DB) error {
+		if err := authrepo.LockActiveUser(tx, user); err != nil {
+			return err
+		}
 		s := learning.New(tx)
 		license, e := s.EffectiveLicense(user, in.LicenseType)
 		if e != nil {

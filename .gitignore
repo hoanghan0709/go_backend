@@ -5,6 +5,8 @@ bin/
 # File môi trường chứa thông tin bảo mật (API Key, Database Pass)
 .env
 *.env
+.env.*
+!.env.example
 
 # File cấu hình riêng của hệ điều hành
 .DS_Store

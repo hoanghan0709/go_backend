@@ -46,6 +46,9 @@ func autoMigrate(db *gorm.DB) (err error) {
 		if err := tx.AutoMigrate(getModels()...); err != nil {
 			return err
 		}
+		if err := migrateLearnerFeatures(tx); err != nil {
+			return err
+		}
 		rows, err := tx.Raw("PRAGMA foreign_key_check").Rows()
 		if err != nil {
 			return err
