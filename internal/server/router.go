@@ -38,6 +38,7 @@ func NewRouterWithMailer(db *gorm.DB, jwt *token.Service, mail account.Mailer) *
 	r.Use(gin.Logger(), gin.Recovery(), middleware.CORS(os.Getenv("CORS_ALLOWED_ORIGINS")))
 	adminui.RegisterRoutes(r)
 	auth, admin := middleware.RequireAuth(jwt, db), middleware.RequireAdmin(db)
+	registerMediaRoutes(r, auth, admin)
 	authService := authUsecase.New(authRepo.NewRepository(db), authRepo.NewRefreshTokenRepository(db), jwt, 7*24*time.Hour)
 	authDelivery.RegisterRoutes(r, authDelivery.New(authService), auth)
 	account.RegisterRoutes(r, account.New(db, jwt, mail), auth)

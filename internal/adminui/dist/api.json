@@ -126,6 +126,34 @@
     "note": "Nhập học liệu từ tệp JSON tối đa 64 MiB. Mặc định giữ ID và bổ sung phần còn thiếu. Với ?mode=copy, cấp ID mới và đổi các liên kết để giữ nguyên dữ liệu đích. Trả 409 và hoàn tác nếu không xử lý được xung đột."
   },
   {
+    "group": "Ảnh học liệu",
+    "access": "Admin",
+    "method": "GET",
+    "path": "/api/v1/admin/media-archive",
+    "note": "Tải tệp ZIP ảnh từ thư mục media/gplx, giữ đường dẫn tương đối."
+  },
+  {
+    "group": "Ảnh học liệu",
+    "access": "Admin",
+    "method": "POST",
+    "path": "/api/v1/admin/media-archive",
+    "note": "Body là tệp ZIP, tối đa 64 MiB. Thêm ảnh còn thiếu, bỏ qua tệp giống hệt và trả 409 nếu cùng đường dẫn có nội dung khác."
+  },
+  {
+    "group": "Ảnh học liệu",
+    "access": "Công khai",
+    "method": "GET",
+    "path": "/media/gplx/*filepath",
+    "note": "Phục vụ ảnh của câu hỏi và biển báo theo đường dẫn lưu trong học liệu."
+  },
+  {
+    "group": "Ảnh học liệu",
+    "access": "Công khai",
+    "method": "HEAD",
+    "path": "/media/gplx/*filepath",
+    "note": "Lấy header của tệp ảnh."
+  },
+  {
     "group": "Ngân hàng câu hỏi",
     "access": "Admin",
     "method": "POST",

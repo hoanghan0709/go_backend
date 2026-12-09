@@ -45,3 +45,9 @@ Chạy các lệnh từ thư mục `go-backend`. Bản xuất giữ ID, quan h�
    PostgreSQL nhập toàn bộ trong một giao dịch. Nếu các bảng học liệu đích đã có nội dung hoặc có lỗi trong lúc nhập, thao tác sẽ dừng. Chỉ dùng tệp SQL do script xuất tạo ra từ nguồn bạn kiểm soát.
 
 3. Nếu nội dung dùng ảnh `/media/gplx/…`, gắn thư mục lưu trữ vào container backend, ví dụ `/data`, và đặt `DATABASE_PATH=/data/gorm.db` cùng với `DATABASE_URL`. Đặt các ảnh được phép phân phối vào `/data/media/gplx/` theo thư mục con gốc. Backend dùng PostgreSQL cho dữ liệu và dùng thư mục cha của `DATABASE_PATH` để tìm ảnh.
+
+## Chuyển ảnh học liệu trên Coolify
+
+1. Trong ứng dụng backend, thêm **Persistent Storage → Directory Mount** từ một thư mục dành riêng cho ảnh trên máy chủ vào `/data/media/gplx` trong container. Thư mục đích cần cho phép tiến trình Go ghi tệp. [Hướng dẫn mount thư mục trên Coolify](https://coolify.io/docs/core/persistent-storage/storage-mounts/bind-mounts)
+2. Đặt `DATABASE_PATH=/data/gorm.db` ở runtime bên cạnh `DATABASE_URL` PostgreSQL hiện có, rồi redeploy backend.
+3. Ở trang admin máy nguồn, mở **Nhập dữ liệu → Chuyển ảnh học liệu** và bấm **Xuất ảnh ZIP**. Ở máy đích, chọn ZIP đó và bấm **Nhập ảnh ZIP**. Các đường dẫn ảnh trong JSON học liệu có hiệu lực ngay khi ảnh tương ứng được nhập.

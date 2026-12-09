@@ -3,7 +3,6 @@ package main
 import (
 	"log"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/han/go-ecommerce/internal/account"
@@ -35,10 +34,6 @@ func main() {
 		log.Fatal(err)
 	}
 	router := server.NewRouterWithMailer(db, jwt, mailer)
-	if path == "" {
-		path = "cmd/data/gorm.db"
-	}
-	router.Static("/media/gplx", filepath.Join(filepath.Dir(path), "media", "gplx"))
 	if err = router.Run(address); err != nil {
 		log.Fatal(err)
 	}

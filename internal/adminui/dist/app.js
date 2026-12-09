@@ -20,7 +20,7 @@ function notify(message) { $('#toast').textContent = message; $('#toast').hidden
 async function request(path, method = 'GET', body, retry = true, download = false) {
  const headers = {};
  if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
- if (body !== undefined) headers['Content-Type'] = 'application/json';
+ if (body !== undefined) headers['Content-Type'] = body instanceof File ? body.type || 'application/octet-stream' : 'application/json';
  let response;
  try { response = await fetch(backendPrefix + path, {method, headers, body:body === undefined || body instanceof File ? body : JSON.stringify(body)}); }
  catch { throw new Error('Không kết nối được backend. Kiểm tra server rồi thử lại.'); }
@@ -264,6 +264,14 @@ function importPage() {
    <p class="muted">Chọn khi máy nguồn và máy đích có cùng ID nhưng khác nội dung. Tệp tối đa 64 MiB.</p>
    <div class="actions">${actionButton('import-archive','Nhập bản sao','class="primary"')}</div>
   </section>
+  <section class="card">
+   <h2>Chuyển ảnh học liệu</h2>
+   <p class="muted">Tải ảnh ở máy nguồn, rồi nhập tệp ZIP ở máy đích để khôi phục hình cho câu hỏi và biển báo.</p>
+   <div class="actions">${actionButton('export-media','Xuất ảnh ZIP')}</div>
+   <label>Chọn tệp ảnh ZIP<input id="media-archive-file" type="file" accept=".zip,application/zip"></label>
+   <p class="muted">Tệp ZIP tối đa 64 MiB. Ảnh trùng sẽ được bỏ qua. Cùng đường dẫn nhưng khác nội dung sẽ báo lỗi.</p>
+   <div class="actions">${actionButton('import-media','Nhập ảnh ZIP','class="primary"')}</div>
+  </section>
  </div>
  <section class="card"><h3>Kết quả thao tác</h3><pre id="import-result" role="status">Chưa chạy tác vụ.</pre></section>`;
 }
@@ -321,6 +329,15 @@ async function handleAction(b) {
   const out=await request('/api/v1/admin/questions/import','POST',input);$('#import-result').textContent=`Đã nhập thành công ${out.imported} câu hỏi.`;$('#import-json').value='';$('#import-file').value='';notify('Import hoàn tất.');return;
  }
  if(action==='export-archive'||action==='import-archive')return transferArchive(action);
+ if(action==='export-media'||action==='import-media')return transferMedia(action);
+}
+function downloadFile(blob, name) {
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement('a');
+ link.href=url;
+ link.download=name;
+ link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 async function transferArchive(action) {
  const path='/api/v1/admin/learning-archive';
@@ -330,12 +347,7 @@ async function transferArchive(action) {
   if(action==='export-archive'){
    result.textContent='Đang tạo bản sao học liệu…';
    const blob=await request(path,'GET',undefined,true,true);
-   const url=URL.createObjectURL(blob);
-   const link=document.createElement('a');
-   link.href=url;
-   link.download='hoc-lieu.json';
-   link.click();
-   setTimeout(()=>URL.revokeObjectURL(url),1000);
+   downloadFile(blob,'hoc-lieu.json');
    result.textContent='Bản sao học liệu đã tải xuống.';
    return;
   }
@@ -356,6 +368,29 @@ async function transferArchive(action) {
    : 'Tất cả bản ghi trong tệp đã có trên máy chủ.';
   if(skipped&&added)result.textContent+=` Dùng lại hoặc bỏ qua ${skipped} bản ghi đã có.`;
   request('/api/v1/categories').then(({data})=>{categories=data||[];}).catch(()=>{});
+ } catch(error) {
+  result.textContent=error.message;
+ }
+}
+async function transferMedia(action) {
+ const path='/api/v1/admin/media-archive';
+ const result=$('#import-result');
+ const input=$('#media-archive-file');
+ try {
+  if(action==='export-media'){
+   result.textContent='Đang đóng gói ảnh học liệu…';
+   downloadFile(await request(path,'GET',undefined,true,true),'anh-hoc-lieu.zip');
+   result.textContent='Đã tải xuống bản sao ảnh.';
+   return;
+  }
+  const file=input.files[0];
+  if(!file)throw new Error('Chọn tệp ZIP ảnh trước khi nhập.');
+  if(file.size>64*1024*1024)throw new Error('Tệp ZIP vượt quá 64 MiB.');
+  if(!confirm('Nhập ảnh vào máy chủ này? Hãy xác nhận bạn có quyền phân phối các ảnh trong tệp.'))return;
+  result.textContent='Đang kiểm tra và nhập ảnh…';
+  const {data}=await request(path,'POST',file);
+  input.value='';
+  result.textContent=`Đã thêm ${data.added} ảnh. Bỏ qua ${data.skipped} ảnh giống hệt ảnh đã có.`;
  } catch(error) {
   result.textContent=error.message;
  }

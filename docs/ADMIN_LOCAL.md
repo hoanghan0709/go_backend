@@ -45,7 +45,7 @@ CLI phải sử dụng cùng cấu hình `DATABASE_PATH` với server. Không c�
 | Chủ đề | Xem, thêm, sửa, xóa; báo lỗi nếu chủ đề còn câu hỏi |
 | Ngân hàng câu hỏi | Tìm kiếm, lọc hạng/chủ đề/điểm liệt, phân trang; thêm/sửa/xóa câu, đáp án, lời giải, URL ảnh, nháp/xuất bản |
 | Đề thi | Lọc hạng, phân trang; tạo/sửa/xóa; chọn câu đã xuất bản, sắp xếp thứ tự; thiết lập điểm đạt/thời gian/điểm liệt; sinh đề theo quota |
-| Nhập dữ liệu | Nhập từng lô câu hỏi JSON hoặc tải xuống và nhập bản sao học liệu giữa hai máy chủ |
+| Nhập dữ liệu | Nhập từng lô câu hỏi JSON, chuyển bản sao học liệu và chuyển ảnh ZIP giữa hai máy chủ |
 | Danh mục API | Danh sách endpoint hiện có, method, quyền và chú thích |
 
 Quy trình: **tạo chủ đề → tạo câu và đáp án → bổ sung lời giải → xuất bản câu → tạo đề → xuất bản đề**.
@@ -58,6 +58,12 @@ Quy trình: **tạo chủ đề → tạo câu và đáp án → bổ sung lời
 - Import tối đa 500 câu/5 MiB. Chọn một trong hai nguồn file/nội dung dán. Một dòng lỗi sẽ hoàn tác toàn lô. Import lại có thể tạo dữ liệu trùng.
 - Để chuyển cả ngân hàng, bấm **Xuất học liệu** ở trang admin nguồn. Trên máy chủ đích, vào cùng tab, chọn tệp `hoc-lieu.json` và bấm **Nhập bản sao**. Tệp tối đa 64 MiB. Bản ghi trùng ID và nội dung được bỏ qua. Nếu có xung đột ID hoặc đáp án và danh sách câu trong đề không khớp, toàn bộ lần nhập sẽ dừng. Bản sao giữ ID, đáp án và đường dẫn ảnh. Tài khoản, phiên đăng nhập, lịch sử học thi và tệp ảnh nằm ngoài bản sao.
 - Nếu hai máy có cùng ID nhưng khác nội dung, chọn **Nhập với ID mới**. Câu hỏi, đáp án, đề thi và các liên kết trong bản nhập sẽ dùng ID ở máy đích. Các chủ đề và biển báo trùng khớp có thể được dùng lại. Nếu cùng mã và hạng biển báo nhưng nội dung khác, thao tác báo xung đột. Gửi lại đúng tệp đã nhập bằng chế độ này không tạo thêm bản sao. Một bản xuất khác có thể thêm học liệu tương tự.
+
+### Chuyển ảnh học liệu
+
+Trong **Nhập dữ liệu → Chuyển ảnh học liệu**, bấm **Xuất ảnh ZIP** trên máy nguồn. Trên máy đích, chọn tệp `anh-hoc-lieu.zip` và bấm **Nhập ảnh ZIP**. ZIP giữ đường dẫn tương đối dưới `media/gplx`, ví dụ `questions/036.jpg` và `signs/I.401.jpg`. Chỉ nhập ảnh bạn có quyền phân phối.
+
+Hỗ trợ JPEG, PNG, GIF và WebP. Giới hạn là 64 MiB mỗi ZIP, 60 MiB sau giải nén, 10 MiB mỗi ảnh và 2.000 mục trong ZIP. Ảnh giống hệt được bỏ qua. Cùng đường dẫn nhưng khác nội dung sẽ dừng toàn bộ lần nhập. Trên Coolify, gắn thư mục ảnh có quyền ghi vào container để giữ ảnh sau redeploy. Xem [cấu hình thư mục ảnh trên Coolify](../README.md#chuyển-ảnh-học-liệu-trên-coolify).
 
 ## Xuất bản nhiều câu hỏi
 
