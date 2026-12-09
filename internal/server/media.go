@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/han/go-ecommerce/internal/common/response"
 	"github.com/han/go-ecommerce/internal/media"
 )
 
@@ -93,7 +94,7 @@ func registerMediaRoutes(r *gin.Engine, auth, admin gin.HandlerFunc) {
 		if result.Added > 0 {
 			status = http.StatusCreated
 		}
-		c.JSON(status, gin.H{"data": result})
+		response.Send(c, status, result)
 	})
 }
 
@@ -111,5 +112,5 @@ func mediaArchiveError(c *gin.Context, err error) {
 	default:
 		_ = c.Error(err)
 	}
-	c.JSON(status, gin.H{"message": message})
+	response.Fail(c, status, message)
 }

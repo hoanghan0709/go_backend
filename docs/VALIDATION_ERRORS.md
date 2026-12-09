@@ -11,6 +11,7 @@ Ví dụ đăng ký với password ngắn hơn 8 ký tự:
 ```json
 {
   "status_code": 400,
+  "data": null,
   "message": "password must be at least 8 characters",
   "errors": [
     {
@@ -32,7 +33,7 @@ Ví dụ đăng ký với password ngắn hơn 8 ký tự:
 
 ## 2. Lỗi quy tắc nghiệp vụ khi tạo đề
 
-Các lỗi nghiệp vụ tiếp tục dùng `message`, trả lỗi đầu tiên theo thứ tự kiểm tra. Không phải mọi lỗi 400 đều có mảng `errors`; frontend nên dùng `errors` nếu có và hiển thị `message` nếu không có.
+Các lỗi nghiệp vụ trả lỗi đầu tiên theo thứ tự kiểm tra. Frontend đọc `errors` khi có, hoặc hiển thị `message`. Các ví dụ dưới đây trích riêng trường `message` từ [định dạng phản hồi chung](API.md#định-dạng-phản-hồi).
 
 ### Câu chưa xuất bản
 

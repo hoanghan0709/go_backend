@@ -1,6 +1,7 @@
 package server
 
 import (
+	"net/http"
 	"os"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	authDelivery "github.com/han/go-ecommerce/internal/auth/delivery"
 	authRepo "github.com/han/go-ecommerce/internal/auth/repository"
 	authUsecase "github.com/han/go-ecommerce/internal/auth/usecase"
+	"github.com/han/go-ecommerce/internal/common/response"
 	"github.com/han/go-ecommerce/internal/crawler"
 	examDelivery "github.com/han/go-ecommerce/internal/exam/delivery"
 	examRepo "github.com/han/go-ecommerce/internal/exam/repository"
@@ -35,7 +37,10 @@ func NewRouter(db *gorm.DB, jwt *token.Service) *gin.Engine {
 
 func NewRouterWithMailer(db *gorm.DB, jwt *token.Service, mail account.Mailer) *gin.Engine {
 	r := gin.New()
-	r.Use(gin.Logger(), gin.Recovery(), middleware.CORS(os.Getenv("CORS_ALLOWED_ORIGINS")))
+	r.Use(gin.Logger(), gin.CustomRecovery(func(c *gin.Context, _ any) {
+		response.Abort(c, http.StatusInternalServerError, "internal server error")
+	}), middleware.CORS(os.Getenv("CORS_ALLOWED_ORIGINS")))
+	r.NoRoute(func(c *gin.Context) { response.Fail(c, http.StatusNotFound, "not found") })
 	adminui.RegisterRoutes(r)
 	auth, admin := middleware.RequireAuth(jwt, db), middleware.RequireAdmin(db)
 	registerMediaRoutes(r, auth, admin)
@@ -49,6 +54,6 @@ func NewRouterWithMailer(db *gorm.DB, jwt *token.Service, mail account.Mailer) *
 	learningService := learning.New(db)
 	learningDelivery.RegisterRoutes(r, learningService, auth, admin, exams.ExpireUser)
 	crawler.RegisterRoutes(r, crawler.New(learningService), auth, admin)
-	r.GET("/health", func(c *gin.Context) { c.JSON(200, gin.H{"status": "ok"}) })
+	r.GET("/health", func(c *gin.Context) { response.Send(c, http.StatusOK, gin.H{"status": "ok"}) })
 	return r
 }

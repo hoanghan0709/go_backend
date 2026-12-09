@@ -130,7 +130,7 @@ Server dùng `AutoMigrate` khi khởi động. `DATABASE_PATH` trong biến môi
 curl --request GET '{{base_url}}/health'
 ```
 
-**Mong đợi:** HTTP `200`, body `{"status":"ok"}`. Nếu chưa được bước này, chưa cần thử các API khác.
+**Mong đợi:** HTTP `200`, body `{"status_code":200,"data":{"status":"ok"}}`.
 
 ## 2. POST /auth/register — đăng ký tài khoản admin tương lai
 

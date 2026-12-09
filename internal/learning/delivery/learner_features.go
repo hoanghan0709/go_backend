@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/han/go-ecommerce/internal/common/httpapi"
+	"github.com/han/go-ecommerce/internal/common/response"
 	"github.com/han/go-ecommerce/internal/learning"
 	"gorm.io/gorm"
 )
@@ -59,7 +60,7 @@ func registerLearnerFeatures(api, admin *gin.RouterGroup, s *learning.Service, e
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, out)
+		response.Send(c, 200, out)
 	})
 	api.PUT("/me/preferences", func(c *gin.Context) {
 		var p learning.StudyPreferences
@@ -71,7 +72,7 @@ func registerLearnerFeatures(api, admin *gin.RouterGroup, s *learning.Service, e
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, p)
+		response.Send(c, 200, p)
 	})
 	api.GET("/progress/activity", func(c *gin.Context) {
 		f, ok := mobileFilter(c, s, true)
@@ -88,7 +89,7 @@ func registerLearnerFeatures(api, admin *gin.RouterGroup, s *learning.Service, e
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, out)
+		response.Send(c, 200, out)
 	})
 	api.GET("/notifications", func(c *gin.Context) {
 		f, ok := httpapi.Filter(c)
@@ -118,7 +119,7 @@ func registerLearnerFeatures(api, admin *gin.RouterGroup, s *learning.Service, e
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, gin.H{"data": list, "total": total, "page": f.Page, "limit": f.Limit, "unread_count": unread})
+		response.WithMeta(c, 200, list, gin.H{"total": total, "page": f.Page, "limit": f.Limit, "unread_count": unread})
 	})
 	api.PUT("/notifications/:id/read", func(c *gin.Context) {
 		id, ok := httpapi.ID(c, "id")
@@ -137,7 +138,7 @@ func registerLearnerFeatures(api, admin *gin.RouterGroup, s *learning.Service, e
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, out)
+		response.Send(c, 200, out)
 	})
 	api.GET("/practice/questions/:id/history", func(c *gin.Context) {
 		id, ok := httpapi.ID(c, "id")
@@ -158,7 +159,7 @@ func registerLearnerFeatures(api, admin *gin.RouterGroup, s *learning.Service, e
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, gin.H{"data": rows, "total": total, "page": f.Page, "limit": f.Limit, "wrong_count": wrong})
+		response.WithMeta(c, 200, rows, gin.H{"total": total, "page": f.Page, "limit": f.Limit, "wrong_count": wrong})
 	})
 	registerFeedback(api, admin, s)
 	registerLessons(api, admin, s)
@@ -180,7 +181,7 @@ func registerFeedback(api, admin *gin.RouterGroup, s *learning.Service) {
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(201, out)
+		response.Send(c, 201, out)
 	})
 	list := func(own bool) gin.HandlerFunc {
 		return func(c *gin.Context) {
@@ -279,10 +280,10 @@ func registerLessons(api, admin *gin.RouterGroup, s *learning.Service) {
 				return
 			}
 			if update {
-				c.JSON(200, out)
+				response.Send(c, 200, out)
 				return
 			}
-			c.JSON(201, out)
+			response.Send(c, 201, out)
 		}
 	}
 	admin.POST("/study-lessons", save(false))

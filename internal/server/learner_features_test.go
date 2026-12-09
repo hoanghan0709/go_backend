@@ -2,7 +2,6 @@ package server_test
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"path/filepath"
@@ -23,15 +22,19 @@ import (
 	"gorm.io/gorm"
 )
 
+type apiEnvelopeTarget struct{ out any }
+
 func checkAPI(t *testing.T, r http.Handler, token, method, path string, in interface{}, want int, out interface{}) {
 	t.Helper()
 	res := request(t, r, token, method, path, in)
 	if res.Code != want {
 		t.Fatalf("%s %s: got %d, want %d: %s", method, path, res.Code, want, res.Body.String())
 	}
-	if out != nil {
-		requireNoError(t, json.Unmarshal(res.Body.Bytes(), out))
+	if target, ok := out.(apiEnvelopeTarget); ok {
+		decodeEnvelope(t, res, want, target.out)
+		return
 	}
+	decodeBody(t, res, want, out)
 }
 
 func TestLearnerCollectionsPreferencesAndPracticeSessions(t *testing.T) {
@@ -57,19 +60,19 @@ func TestLearnerCollectionsPreferencesAndPracticeSessions(t *testing.T) {
 		Total int                      `json:"total"`
 		Data  []map[string]interface{} `json:"data"`
 	}
-	run(learner, "GET", "/bookmarks", nil, 200, &page)
+	run(learner, "GET", "/bookmarks", nil, 200, apiEnvelopeTarget{&page})
 	if page.Total != 1 || len(page.Data) != 1 || page.Data[0]["explanation"] != nil {
 		t.Fatalf("unexpected bookmark page: %+v", page)
 	}
-	run(other, "GET", "/bookmarks", nil, 200, &page)
+	run(other, "GET", "/bookmarks", nil, 200, apiEnvelopeTarget{&page})
 	if page.Total != 0 {
 		t.Fatal("bookmark leaked to another learner")
 	}
-	run(learner, "GET", "/practice/common-mistakes", nil, 200, &page)
+	run(learner, "GET", "/practice/common-mistakes", nil, 200, apiEnvelopeTarget{&page})
 	if page.Total != 1 {
 		t.Fatal("curated question not listed")
 	}
-	run(admin, "GET", "/admin/common-mistakes?license_type=A1", nil, 200, &page)
+	run(admin, "GET", "/admin/common-mistakes?license_type=A1", nil, 200, apiEnvelopeTarget{&page})
 	if page.Total != 1 || len(page.Data) != 1 || page.Data[0]["id"] != float64(q.ID) {
 		t.Fatalf("unexpected admin collection: %+v", page)
 	}
@@ -102,11 +105,11 @@ func TestLearnerCollectionsPreferencesAndPracticeSessions(t *testing.T) {
 	if len(activity.Days) != 7 || activity.TodayAnswers != 1 || activity.DailyGoal != 10 {
 		t.Fatalf("unexpected activity: %+v", activity)
 	}
-	run(learner, "GET", "/practice/mastered-questions", nil, 200, &page)
+	run(learner, "GET", "/practice/mastered-questions", nil, 200, apiEnvelopeTarget{&page})
 	if page.Total != 1 {
 		t.Fatalf("wrong mastered count: %d", page.Total)
 	}
-	run(learner, "GET", "/practice/unattempted-questions", nil, 200, &page)
+	run(learner, "GET", "/practice/unattempted-questions", nil, 200, apiEnvelopeTarget{&page})
 	if page.Total != 1 {
 		t.Fatalf("wrong unattempted count: %d", page.Total)
 	}
@@ -114,11 +117,11 @@ func TestLearnerCollectionsPreferencesAndPracticeSessions(t *testing.T) {
 		Total      int `json:"total"`
 		WrongCount int `json:"wrong_count"`
 	}
-	run(learner, "GET", "/practice/questions/"+qid+"/history", nil, 200, &questionHistory)
+	run(learner, "GET", "/practice/questions/"+qid+"/history", nil, 200, apiEnvelopeTarget{&questionHistory})
 	if questionHistory.Total != 1 || questionHistory.WrongCount != 0 {
 		t.Fatalf("unexpected history: %+v", questionHistory)
 	}
-	run(other, "GET", "/practice/questions/"+qid+"/history", nil, 200, &questionHistory)
+	run(other, "GET", "/practice/questions/"+qid+"/history", nil, 200, apiEnvelopeTarget{&questionHistory})
 	if questionHistory.Total != 0 {
 		t.Fatal("practice history leaked to another learner")
 	}
@@ -131,7 +134,7 @@ func TestLearnerCollectionsPreferencesAndPracticeSessions(t *testing.T) {
 	run(learner, "DELETE", collectionPath, nil, 403, nil)
 	run(admin, "DELETE", collectionPath, nil, 204, nil)
 	run(admin, "DELETE", collectionPath, nil, 204, nil)
-	run(learner, "GET", "/practice/common-mistakes?license_type=A1", nil, 200, &page)
+	run(learner, "GET", "/practice/common-mistakes?license_type=A1", nil, 200, apiEnvelopeTarget{&page})
 	if page.Total != 0 || len(page.Data) != 0 {
 		t.Fatalf("removed question still visible: %+v", page)
 	}
@@ -142,7 +145,7 @@ func TestLearnerCollectionsPreferencesAndPracticeSessions(t *testing.T) {
 	if feedback.ID == 0 || feedback.Status != "OPEN" {
 		t.Fatalf("unexpected feedback: %+v", feedback)
 	}
-	run(other, "GET", "/feedback", nil, 200, &page)
+	run(other, "GET", "/feedback", nil, 200, apiEnvelopeTarget{&page})
 	if page.Total != 0 {
 		t.Fatal("feedback leaked to another learner")
 	}
@@ -150,13 +153,13 @@ func TestLearnerCollectionsPreferencesAndPracticeSessions(t *testing.T) {
 	run(admin, "PUT", fmt.Sprintf("/admin/feedback/%d/status", feedback.ID), map[string]string{"status": "RESOLVED"}, 204, nil)
 	var lesson learning.StudyLesson
 	run(admin, "POST", "/admin/study-lessons", learning.StudyLessonInput{Title: "Mẫu", Content: "Nội dung mẫu", LicenseType: "A1"}, 201, &lesson)
-	run(learner, "GET", "/study-lessons", nil, 200, &page)
+	run(learner, "GET", "/study-lessons", nil, 200, apiEnvelopeTarget{&page})
 	if page.Total != 0 {
 		t.Fatal("draft lesson leaked")
 	}
 	lesson.Published = true
 	run(admin, "PUT", fmt.Sprintf("/admin/study-lessons/%d", lesson.ID), lesson.StudyLessonInput, 200, nil)
-	run(learner, "GET", "/study-lessons", nil, 200, &page)
+	run(learner, "GET", "/study-lessons", nil, 200, apiEnvelopeTarget{&page})
 	if page.Total != 1 {
 		t.Fatal("published lesson missing")
 	}
@@ -191,7 +194,7 @@ func TestNotificationsAfterLearnerSchemaUpgrade(t *testing.T) {
 		Data   []learning.Notification `json:"data"`
 		Unread int                     `json:"unread_count"`
 	}
-	checkAPI(t, server.NewRouter(db, jwt), access, "GET", "/api/v1/notifications", nil, http.StatusOK, &page)
+	checkAPI(t, server.NewRouter(db, jwt), access, "GET", "/api/v1/notifications", nil, http.StatusOK, apiEnvelopeTarget{&page})
 	if len(page.Data) != 1 || page.Data[0].ID != notification.ID || page.Unread != 1 {
 		t.Fatalf("existing notification missing after migration: %+v", page)
 	}
@@ -225,14 +228,14 @@ func TestCancelExamAndFilterHistory(t *testing.T) {
 		Unread int                     `json:"unread_count"`
 		Data   []learning.Notification `json:"data"`
 	}
-	checkAPI(t, r, learner, "GET", "/api/v1/notifications?unread=true", nil, 200, &page)
+	checkAPI(t, r, learner, "GET", "/api/v1/notifications?unread=true", nil, 200, apiEnvelopeTarget{&page})
 	if page.Total != 1 || page.Unread != 1 || *page.Data[0].ExamID != finished.ID {
 		t.Fatalf("unexpected notifications: %+v", page)
 	}
 	read := fmt.Sprintf("/api/v1/notifications/%d/read", page.Data[0].ID)
 	checkAPI(t, r, other, "PUT", read, nil, 404, nil)
 	checkAPI(t, r, learner, "PUT", read, nil, 204, nil)
-	checkAPI(t, r, learner, "GET", "/api/v1/notifications?unread=true", nil, 200, &page)
+	checkAPI(t, r, learner, "GET", "/api/v1/notifications?unread=true", nil, 200, apiEnvelopeTarget{&page})
 	if page.Total != 0 || page.Unread != 0 {
 		t.Fatalf("notification was not marked read: %+v", page)
 	}
@@ -241,11 +244,11 @@ func TestCancelExamAndFilterHistory(t *testing.T) {
 	}
 	requireNoError(t, f.db.Model(&exam.ExamSession{}).Where("id = ?", finished.ID).
 		Update("started_at", time.Date(2026, 12, 5, 17, 0, 0, 0, time.UTC)).Error)
-	checkAPI(t, r, learner, "GET", "/api/v1/exams?outcome=FAILED&from=2026-12-06&to=2026-12-06", nil, 200, &history)
+	checkAPI(t, r, learner, "GET", "/api/v1/exams?outcome=FAILED&from=2026-12-06&to=2026-12-06", nil, 200, apiEnvelopeTarget{&history})
 	if history.Total != 1 {
 		t.Fatal("finished failing exam missing")
 	}
-	checkAPI(t, r, learner, "GET", "/api/v1/exams?status=CANCELLED", nil, 200, &history)
+	checkAPI(t, r, learner, "GET", "/api/v1/exams?status=CANCELLED", nil, 200, apiEnvelopeTarget{&history})
 	if history.Total != 1 {
 		t.Fatal("cancelled exam missing")
 	}
@@ -274,7 +277,7 @@ func TestAccountEmailPasswordAndAnonymization(t *testing.T) {
 	const changed = "new-test-password"
 	run("", "POST", "/auth/register", authdto.RegisterRequest{Name: "Test Learner", Email: email, Password: password}, 201, nil)
 	var login struct{ Data authdto.LoginResponse }
-	run("", "POST", "/auth/login", authdto.LoginRequest{Email: email, Password: password}, 200, &login)
+	run("", "POST", "/auth/login", authdto.LoginRequest{Email: email, Password: password}, 200, apiEnvelopeTarget{&login})
 	access, refresh, uid := login.Data.AccessToken, login.Data.RefreshToken, login.Data.ID
 	run(access, "PATCH", "/api/v1/me", map[string]string{"name": "Updated Learner", "avatar_url": "https://example.org/avatar.png"}, 200, nil)
 	run(access, "POST", "/auth/email/verification", nil, 202, nil)
@@ -298,13 +301,13 @@ func TestAccountEmailPasswordAndAnonymization(t *testing.T) {
 	run("", "POST", "/auth/password/reset", reset, 400, nil)
 	run("", "POST", "/auth/refresh", map[string]string{"refresh_token": refresh}, 401, nil)
 	run(access, "GET", "/api/v1/me", nil, 401, nil)
-	run("", "POST", "/auth/login", authdto.LoginRequest{Email: email, Password: changed}, 200, &login)
+	run("", "POST", "/auth/login", authdto.LoginRequest{Email: email, Password: changed}, 200, apiEnvelopeTarget{&login})
 	access, refresh = login.Data.AccessToken, login.Data.RefreshToken
 	run(access, "POST", "/auth/logout", map[string]string{"refresh_token": refresh}, 204, nil)
 	run("", "POST", "/auth/refresh", map[string]string{"refresh_token": refresh}, 401, nil)
 	run(access, "GET", "/api/v1/me", nil, 401, nil)
 
-	run("", "POST", "/auth/login", authdto.LoginRequest{Email: email, Password: changed}, 200, &login)
+	run("", "POST", "/auth/login", authdto.LoginRequest{Email: email, Password: changed}, 200, apiEnvelopeTarget{&login})
 	access = login.Data.AccessToken
 
 	var finished examUsecase.View

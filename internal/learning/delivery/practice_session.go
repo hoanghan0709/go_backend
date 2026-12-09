@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/han/go-ecommerce/internal/common/httpapi"
+	"github.com/han/go-ecommerce/internal/common/response"
 	"github.com/han/go-ecommerce/internal/learning"
 )
 
@@ -34,7 +35,7 @@ func registerPracticeSessions(api *gin.RouterGroup, s *learning.Service, expire 
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(201, out)
+		response.Send(c, 201, out)
 	})
 	sessions.GET("", func(c *gin.Context) {
 		f, ok := mobileFilter(c, s, true)
@@ -67,7 +68,7 @@ func registerPracticeSessions(api *gin.RouterGroup, s *learning.Service, expire 
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, gin.H{"session": session, "questions": learnerQuestions(qs)})
+		response.Send(c, 200, gin.H{"session": session, "questions": learnerQuestions(qs)})
 	})
 	update := func(complete bool) gin.HandlerFunc {
 		return func(c *gin.Context) {
@@ -86,7 +87,7 @@ func registerPracticeSessions(api *gin.RouterGroup, s *learning.Service, expire 
 				practiceError(c, err)
 				return
 			}
-			c.JSON(200, session)
+			response.Send(c, 200, session)
 		}
 	}
 	sessions.PUT("/:id/position", update(false))
@@ -111,13 +112,13 @@ func registerPracticeSessions(api *gin.RouterGroup, s *learning.Service, expire 
 			practiceError(c, err)
 			return
 		}
-		c.JSON(200, gin.H{"attempt": attempt, "question": q})
+		response.Send(c, 200, gin.H{"attempt": attempt, "question": q})
 	})
 }
 
 func practiceError(c *gin.Context, err error) {
 	if errors.Is(err, learning.ErrPracticeSessionClosed) {
-		c.JSON(409, gin.H{"message": err.Error()})
+		response.Fail(c, 409, err.Error())
 		return
 	}
 	httpapi.Error(c, err)

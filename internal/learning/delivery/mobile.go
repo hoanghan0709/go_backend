@@ -5,6 +5,7 @@ import (
 	authdto "github.com/han/go-ecommerce/internal/auth/dto"
 	authmodel "github.com/han/go-ecommerce/internal/auth/model"
 	"github.com/han/go-ecommerce/internal/common/httpapi"
+	"github.com/han/go-ecommerce/internal/common/response"
 	"github.com/han/go-ecommerce/internal/learning"
 	"gorm.io/gorm"
 )
@@ -49,7 +50,7 @@ func RegisterMobileRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.Ha
 		for _, code := range learning.LicenseTypes() {
 			out = append(out, gin.H{"code": code, "name": "Hạng " + code})
 		}
-		c.JSON(200, gin.H{"data": out})
+		response.Send(c, 200, out)
 	})
 	api.GET("/me", func(c *gin.Context) {
 		var u authmodel.User
@@ -57,7 +58,7 @@ func RegisterMobileRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.Ha
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, authdto.ToUserResponse(&u))
+		response.Send(c, 200, authdto.ToUserResponse(&u))
 	})
 	api.PUT("/me/license", func(c *gin.Context) {
 		var in struct {
@@ -71,7 +72,7 @@ func RegisterMobileRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.Ha
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, authdto.ToUserResponse(out))
+		response.Send(c, 200, authdto.ToUserResponse(out))
 	})
 	api.GET("/category-types", func(c *gin.Context) {
 		names := []string{"Chưa phân loại", "Khái niệm", "Quy tắc giao thông", "Biển báo", "Sa hình", "Văn hóa giao thông", "Kỹ thuật lái xe", "Cấu tạo và sửa chữa"}
@@ -79,7 +80,7 @@ func RegisterMobileRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.Ha
 		for i, code := range learning.CategoryTypes {
 			out = append(out, gin.H{"code": code, "name": names[i]})
 		}
-		c.JSON(200, gin.H{"data": out})
+		response.Send(c, 200, out)
 	})
 	api.GET("/road-sign-types", func(c *gin.Context) {
 		names := []string{"Biển cấm", "Biển cảnh báo", "Biển hiệu lệnh", "Biển chỉ dẫn", "Biển phụ", "Khác"}
@@ -87,7 +88,7 @@ func RegisterMobileRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.Ha
 		for i, code := range learning.SignTypes {
 			out = append(out, gin.H{"code": code, "name": names[i]})
 		}
-		c.JSON(200, gin.H{"data": out})
+		response.Send(c, 200, out)
 	})
 	listSigns := func(isAdmin bool) gin.HandlerFunc {
 		return func(c *gin.Context) {
@@ -118,7 +119,7 @@ func RegisterMobileRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.Ha
 				httpapi.Error(c, err)
 				return
 			}
-			c.JSON(200, out)
+			response.Send(c, 200, out)
 		}
 	}
 	api.GET("/road-signs", listSigns(false))
@@ -174,7 +175,7 @@ func RegisterMobileRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.Ha
 			if id == 0 {
 				status = 201
 			}
-			c.JSON(status, out)
+			response.Send(c, status, out)
 		})
 	}
 	a.DELETE("/road-signs/:id", func(c *gin.Context) {
@@ -218,7 +219,7 @@ func RegisterMobileRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.Ha
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, templateResponse(out))
+		response.Send(c, 200, templateResponse(out))
 	})
 	for _, method := range []string{"POST", "PUT"} {
 		path := "/exam-templates"
@@ -247,7 +248,7 @@ func RegisterMobileRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.Ha
 			if id == 0 {
 				status = 201
 			}
-			c.JSON(status, templateResponse(*out))
+			response.Send(c, status, templateResponse(*out))
 		})
 	}
 	a.DELETE("/exam-templates/:id", func(c *gin.Context) {

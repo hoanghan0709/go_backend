@@ -205,7 +205,7 @@ Mỗi mục có điều kiện, cURL và cách đọc kết quả. API ghi JSON 
 curl --request GET '{{base_url}}/health'
 ```
 
-**Kết quả và chú ý:** 200 `{ "status": "ok" }`. Đây là kiểm tra tiến trình HTTP, không phải kiểm tra sâu tất cả dữ liệu.
+**Kết quả:** HTTP 200 với `{"status_code":200,"data":{"status":"ok"}}`. Endpoint kiểm tra tiến trình HTTP.
 
 ### 6.2. Đăng ký — POST /auth/register
 
@@ -875,11 +875,12 @@ Filter câu `search` tìm title/content, không tìm theo ID. Biến query gửi
 | 500 | Lỗi phía server | Ghi nhận request và kiểm tra log, không coi là nhập sai thông thường |
 | 502/504 | Crawl gặp lỗi nguồn/mạng/timeout | Thử lại khi nguồn ổn; có thể dùng câu nhập tay để tiếp tục thử |
 
-Lỗi binding mới có `message` và `errors` gồm `field`, `rule`, `message`; ví dụ field `answers[0].content`. Lỗi nghiệp vụ thường chỉ có `message`, ví dụ câu 55 chưa xuất bản. Frontend không giả định mọi lỗi đều có errors, và không nên phụ thuộc toàn bộ câu chữ message để điều khiển nghiệp vụ. Một số handler legacy vẫn có cách trả lỗi riêng, không phải tất cả response đã thống nhất.
+Lỗi binding bổ sung `message` và `errors` gồm `field`, `rule`, `message`. Lỗi nghiệp vụ có thể chỉ bổ sung `message` vào [định dạng phản hồi chung](API.md#định-dạng-phản-hồi).
 
 ```json
 {
   "status_code":400,
+  "data":null,
   "message":"password must be at least 8 characters",
   "errors":[{"field":"password","rule":"min","message":"password must be at least 8 characters"}]
 }

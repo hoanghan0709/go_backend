@@ -6,6 +6,20 @@ API mobile mới (lưu hạng, random, loại chủ đề, biển báo, filter):
 
 Base URL mặc định: `http://localhost:8080`. Body JSON, header `Content-Type: application/json`.
 
+## Định dạng phản hồi
+
+Mọi phản hồi REST có JSON dùng `status_code` bằng mã HTTP và `data` chứa dữ liệu trả về. Danh sách rỗng có `data: []`. API phân trang giữ `total`, `page` và `limit` cạnh `data`.
+
+```json
+{"status_code":200,"data":[]}
+```
+
+```json
+{"status_code":401,"data":null,"message":"Missing or invalid authorization header"}
+```
+
+Các mã lỗi giữ `message` và có thể kèm `errors` cho từng trường. HTTP `204` và preflight CORS có body rỗng. Ảnh, asset và phản hồi tải tệp giữ nguyên định dạng tệp. `GET /api/v1/progress` trả object thống kê trong `data`, còn `GET /api/v1/progress/activity` trả object hoạt động với mảng theo ngày trong `data.days`.
+
 ## Xác thực và quyền
 
 | Method | Path | Quyền | Chức năng |

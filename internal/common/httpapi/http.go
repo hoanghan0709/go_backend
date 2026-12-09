@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/go-playground/validator/v10"
 	"io"
 	"net/http"
 	"reflect"
@@ -12,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/go-playground/validator/v10"
+	"github.com/han/go-ecommerce/internal/common/response"
 	"github.com/han/go-ecommerce/internal/learning"
 	"gorm.io/gorm"
 )
@@ -29,12 +30,12 @@ func Error(c *gin.Context, err error) {
 	if status == 500 {
 		_ = c.Error(err)
 	} // Ghi lỗi nội bộ vào Gin, không lộ SQL ra client.
-	c.JSON(status, gin.H{"message": message})
+	response.Fail(c, status, message)
 }
 func ID(c *gin.Context, name string) (uint, bool) {
 	id, err := strconv.ParseUint(c.Param(name), 10, 32)
 	if err != nil || id == 0 {
-		c.JSON(400, gin.H{"message": name + " must be a positive integer"})
+		response.Fail(c, 400, name+" must be a positive integer")
 		return 0, false
 	}
 	return uint(id), true
@@ -52,27 +53,27 @@ func Bind(c *gin.Context, out interface{}) bool {
 func Filter(c *gin.Context) (learning.Filter, bool) {
 	f := learning.Filter{License: c.Query("license_type"), Search: c.Query("search"), Status: c.Query("status"), CategoryType: c.Query("category_type"), SignType: c.Query("sign_type")}
 	if f.Status != "" && f.Status != "DOING" && f.Status != "COMPLETED" && f.Status != "TIMEOUT" && f.Status != "CANCELLED" {
-		c.JSON(400, gin.H{"message": "invalid status"})
+		response.Fail(c, 400, "invalid status")
 		return f, false
 	}
 	if f.CategoryType != "" && !learning.ValidCategoryType(f.CategoryType) {
-		c.JSON(400, gin.H{"message": "invalid category_type"})
+		response.Fail(c, 400, "invalid category_type")
 		return f, false
 	}
 	if f.SignType != "" && !learning.ValidSignType(f.SignType) {
-		c.JSON(400, gin.H{"message": "invalid sign_type"})
+		response.Fail(c, 400, "invalid sign_type")
 		return f, false
 	}
 	if raw := c.Query("published"); raw != "" {
 		v, err := strconv.ParseBool(raw)
 		if err != nil {
-			c.JSON(400, gin.H{"message": "published must be boolean"})
+			response.Fail(c, 400, "published must be boolean")
 			return f, false
 		}
 		f.Published = &v
 	}
 	if f.License != "" && !learning.ValidLicense(f.License) {
-		c.JSON(400, gin.H{"message": "invalid license_type"})
+		response.Fail(c, 400, "invalid license_type")
 		return f, false
 	}
 	for _, name := range []string{"page", "limit", "category_id", "road_sign_id"} {
@@ -82,11 +83,11 @@ func Filter(c *gin.Context) (learning.Filter, bool) {
 		}
 		n, err := strconv.ParseUint(raw, 10, 31)
 		if name == "page" && err == nil && n > 1000000 {
-			c.JSON(400, gin.H{"message": "page must be between 1 and 1000000"})
+			response.Fail(c, 400, "page must be between 1 and 1000000")
 			return f, false
 		}
 		if err != nil || n == 0 {
-			c.JSON(400, gin.H{"message": name + " must be a positive integer"})
+			response.Fail(c, 400, name+" must be a positive integer")
 			return f, false
 		}
 		switch name {
@@ -103,7 +104,7 @@ func Filter(c *gin.Context) (learning.Filter, bool) {
 	if raw := c.Query("is_critical"); raw != "" {
 		v, err := strconv.ParseBool(raw)
 		if err != nil {
-			c.JSON(400, gin.H{"message": "is_critical must be a boolean (true or false)"})
+			response.Fail(c, 400, "is_critical must be a boolean (true or false)")
 			return f, false
 		}
 		f.Critical = &v
@@ -112,7 +113,7 @@ func Filter(c *gin.Context) (learning.Filter, bool) {
 	return f, true
 }
 func Page(c *gin.Context, data interface{}, total int64, f learning.Filter) {
-	c.JSON(200, gin.H{"data": data, "total": total, "page": f.Page, "limit": f.Limit})
+	response.WithMeta(c, 200, data, gin.H{"total": total, "page": f.Page, "limit": f.Limit})
 }
 
 // BindingError uses JSON field paths so clients can highlight nested inputs without
@@ -173,7 +174,7 @@ func BindingError(c *gin.Context, out interface{}, err error) {
 	for i, item := range issues {
 		messages[i] = item.Message
 	}
-	c.JSON(400, gin.H{"status_code": 400, "message": strings.Join(messages, "; "), "errors": issues})
+	response.Write(c, http.StatusBadRequest, response.Response{Message: strings.Join(messages, "; "), Errors: issues})
 }
 
 func jsonPath(t reflect.Type, namespace string) string {

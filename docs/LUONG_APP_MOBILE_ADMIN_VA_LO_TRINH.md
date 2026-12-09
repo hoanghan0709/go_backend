@@ -30,7 +30,7 @@ Backend khởi động từ `cmd/server/main.go`, đọc `DATABASE_PATH` (mặc 
 
 - API danh sách v1 dùng mặc định `page=1`, `limit=20`; limit lớn hơn 100 được giới hạn về 100. Client đọc lại `page`, `limit`, `total` trong response; page phải là số dương và không quá 1.000.000.
 - Cấu hình server hiện tại cấp access token **30 giây**; login/refresh trả `expires_in=30` (đơn vị giây). Refresh token có thời hạn 7 ngày, mỗi lần refresh thành công thay cả cặp token và thu hồi refresh token cũ. Không mặc định token có thời hạn hàng giờ.
-- Các handler dùng `httpapi.Bind` giới hạn body 5 MiB. Lỗi binding trả HTTP 400 cùng `message`, `status_code` và `errors[]` gồm `field`, `rule`, `message`; ví dụ field lồng nhau `questions[0].answers[0].content`. Lỗi nghiệp vụ có thể chỉ trả `message`, nên không bắt buộc mọi lỗi có `errors`.
+- Các handler dùng `httpapi.Bind` giới hạn body 5 MiB. Lỗi binding trả HTTP 400 cùng `status_code: 400`, `data: null`, `message` và `errors[]` gồm `field`, `rule`, `message`. Lỗi nghiệp vụ vẫn có `message` và có thể bỏ `errors`.
 - `DELETE` thành công ở nhóm quản trị v1 trả 204, không parse JSON body. Tạo bản ghi/phiên thường trả 201; đọc, sửa, luyện trả lời và nộp bài trả 200.
 - Hạng đã chọn là tùy chọn lọc, không phải quyền truy cập: user có thể truyền hạng khác hợp lệ. API trả lời luyện kiểm tra câu xuất bản và phương án thuộc câu; bắt đầu thi cố định lấy hạng từ đề được chọn.
 - Admin gọi API cùng origin. Với client web gọi trực tiếp từ origin khác, khai báo origin trong biến `CORS_ALLOWED_ORIGINS` của backend. Xem [hướng dẫn triển khai](../README.md#cors-khi-triển-khai-backend-trên-coolify).

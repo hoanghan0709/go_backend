@@ -389,7 +389,7 @@ func TestHTTPPermissionsAndExamFlow(t *testing.T) {
 		t.Fatal(rec.Body.String())
 	}
 	var v examUsecase.View
-	requireNoError(t, json.Unmarshal(rec.Body.Bytes(), &v))
+	decodeBody(t, rec, rec.Code, &v)
 	for _, q := range f.questions {
 		rec = request(t, r, learner, "PUT", fmt.Sprintf("/api/v1/exams/%d/answers/%d", v.ID, q.ID), map[string]uint{"answer_id": q.Answers[0].ID})
 		if rec.Code != 200 {
@@ -400,7 +400,7 @@ func TestHTTPPermissionsAndExamFlow(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatal(rec.Body.String())
 	}
-	requireNoError(t, json.Unmarshal(rec.Body.Bytes(), &v))
+	decodeBody(t, rec, rec.Code, &v)
 	if !v.IsPassed || v.Score != 2 {
 		t.Fatal("HTTP grading failed")
 	}
@@ -512,7 +512,7 @@ func TestAuthRegistrationAndRefresh(t *testing.T) {
 		ID   uint   `json:"id"`
 		Role string `json:"role"`
 	}
-	requireNoError(t, json.Unmarshal(rec.Body.Bytes(), &profile))
+	decodeBody(t, rec, rec.Code, &profile)
 	if profile.ID != stored.ID || profile.Role != "learner" {
 		t.Fatal("profile missing ID or role")
 	}
@@ -538,7 +538,7 @@ func TestAdminContentHTTP(t *testing.T) {
 	var category struct {
 		ID uint `json:"id"`
 	}
-	requireNoError(t, json.Unmarshal(rec.Body.Bytes(), &category))
+	decodeBody(t, rec, rec.Code, &category)
 	in := f.input
 	in.CategoryID = category.ID
 	rec = request(t, r, jwt, "POST", "/api/v1/admin/questions/import", map[string]interface{}{"questions": []learning.QuestionInput{in}})
@@ -720,7 +720,7 @@ func TestAdminTestDetailIncludesQuestionContent(t *testing.T) {
 		t.Fatal(rec.Body.String())
 	}
 	var result test.Test
-	requireNoError(t, json.Unmarshal(rec.Body.Bytes(), &result))
+	decodeBody(t, rec, rec.Code, &result)
 	if len(result.Questions) != 2 {
 		t.Fatalf("missing questions: %s", rec.Body)
 	}

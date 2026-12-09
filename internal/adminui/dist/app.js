@@ -42,6 +42,10 @@ async function request(path, method = 'GET', body, retry = true, download = fals
  }
  return data;
 }
+async function requestData(path, method, body) {
+ const result=await request(path,method,body);
+ return typeof result?.status_code==='number'?result.data:result;
+}
 async function busy(button, action, errorTarget) {
  if (button?.disabled) return;
  if (button) button.disabled = true;
@@ -58,7 +62,7 @@ function area(name,label,value='',attrs='') {return `<label>${label}<textarea na
 function check(name,label,value) {return `<label class="check"><input name="${name}" type="checkbox" ${value?'checked':''}>${label}</label>`;}
 function pager(total,limit=20) { return `<div class="pager"><span>${total} bản ghi · Trang ${page}/${Math.max(1,Math.ceil(total/limit))}</span><div class="actions">${actionButton('prev','← Trước',page<=1?'disabled':'')}${actionButton('next','Tiếp →',page*limit>=total?'disabled':'')}</div></div>`; }
 async function enter() {
- const user = await request('/auth/getProfile');
+ const user = await requestData('/auth/getProfile');
  if (user.role !== 'admin') { logout(); throw new Error('Tài khoản chưa có quyền admin. Nhờ chủ server cấp quyền bằng CLI.'); }
  categories = (await request('/api/v1/categories')).data || [];
  $('#user-name').textContent = user.name || user.email;
@@ -236,7 +240,7 @@ async function publishQuestions() {
  // Keep the selected batch stable while the request is in flight.
  $('#workspace').inert=true;
  try {
-  const result=await request('/api/v1/admin/questions/publish','POST',{question_ids:ids});
+  const result=await requestData('/api/v1/admin/questions/publish','POST',{question_ids:ids});
   if(!session)return;
   publishResult=result;
   for(const id of result.published_ids)publishSelection.delete(id);
@@ -300,15 +304,15 @@ async function handleAction(b) {
  if(action==='prev'||action==='next'){page+=action==='prev'?-1:1;return render();}
  if(action==='go-tests')return navigate('tests');
  if(action==='new-sign')return openSign();
- if(action==='edit-sign')return openSign(await request(`/api/v1/admin/road-signs/${id}`));
+ if(action==='edit-sign')return openSign(await requestData(`/api/v1/admin/road-signs/${id}`));
  if(action==='new-template')return openTemplate();
- if(action==='edit-template')return openTemplate(await request(`/api/v1/admin/exam-templates/${id}`));
+ if(action==='edit-template')return openTemplate(await requestData(`/api/v1/admin/exam-templates/${id}`));
  if(action==='new-question')return openQuestion();
  if(action==='new-category')return openCategory();
  if(action==='new-test')return openTest();
  if(action==='generate')return openTest(null,true);
- if(action==='edit-test')return openTest(await request(`/api/v1/admin/tests/${id}`));
- if(action==='edit'){if(view==='categories')return openCategory(rows.find(r=>r.id===id));return openQuestion(await request(`/api/v1/admin/questions/${id}`));}
+ if(action==='edit-test')return openTest(await requestData(`/api/v1/admin/tests/${id}`));
+ if(action==='edit'){if(view==='categories')return openCategory(rows.find(r=>r.id===id));return openQuestion(await requestData(`/api/v1/admin/questions/${id}`));}
  if(action==='delete'){
   if(!confirm(`Xóa ${view==='categories'?'chủ đề':view==='questions'?'câu hỏi':view==='signs'?'biển báo':view==='templates'?'cấu hình':'đề thi'} #${id}? Thao tác này sẽ xóa mềm dữ liệu.`))return;
   await request(`/api/v1/admin/${view==='signs'?'road-signs':view==='templates'?'exam-templates':view}/${id}`,'DELETE');publishSelection.delete(id);notify('Đã xóa dữ liệu.');if(rows.length===1&&page>1)page--;return render();

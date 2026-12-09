@@ -4,6 +4,7 @@ import (
 	"github.com/gin-gonic/gin"
 	authModel "github.com/han/go-ecommerce/internal/auth/model"
 	"github.com/han/go-ecommerce/internal/common/httpapi"
+	"github.com/han/go-ecommerce/internal/common/response"
 	exam "github.com/han/go-ecommerce/internal/exam/model"
 	"github.com/han/go-ecommerce/internal/learning"
 	question "github.com/han/go-ecommerce/internal/question/model"
@@ -46,7 +47,7 @@ func RegisterRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.HandlerF
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, gin.H{"data": out})
+		response.Send(c, 200, out)
 	})
 	listQuestions := func(isAdmin, wrong bool) gin.HandlerFunc {
 		return func(c *gin.Context) {
@@ -95,7 +96,7 @@ func RegisterRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.HandlerF
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, gin.H{"attempt": a, "question": q})
+		response.Send(c, 200, gin.H{"attempt": a, "question": q})
 	})
 	api.GET("/progress", func(c *gin.Context) {
 		f, ok := mobileFilter(c, s, true)
@@ -111,7 +112,7 @@ func RegisterRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.HandlerF
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, out)
+		response.Send(c, 200, out)
 	})
 	listTests := func(isAdmin bool) gin.HandlerFunc {
 		return func(c *gin.Context) {
@@ -163,7 +164,7 @@ func RegisterRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.HandlerF
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, out)
+		response.Send(c, 200, out)
 	})
 	a.GET("/questions/:id", func(c *gin.Context) {
 		id, ok := httpapi.ID(c, "id")
@@ -175,7 +176,7 @@ func RegisterRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.HandlerF
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, out)
+		response.Send(c, 200, out)
 	})
 	a.POST("/questions", func(c *gin.Context) {
 		var in learning.QuestionInput
@@ -187,7 +188,7 @@ func RegisterRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.HandlerF
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(201, out)
+		response.Send(c, 201, out)
 	})
 	a.PUT("/questions/:id", func(c *gin.Context) {
 		id, ok := httpapi.ID(c, "id")
@@ -203,7 +204,7 @@ func RegisterRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.HandlerF
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, out)
+		response.Send(c, 200, out)
 	})
 	a.DELETE("/questions/:id", func(c *gin.Context) {
 		id, ok := httpapi.ID(c, "id")
@@ -228,7 +229,7 @@ func RegisterRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.HandlerF
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(201, gin.H{"data": out, "imported": len(out)})
+		response.WithMeta(c, 201, out, gin.H{"imported": len(out)})
 	})
 	for _, method := range []string{"POST", "PUT"} {
 		path := "/categories"
@@ -257,7 +258,7 @@ func RegisterRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.HandlerF
 			if id == 0 {
 				status = 201
 			}
-			c.JSON(status, out)
+			response.Send(c, status, out)
 		})
 	}
 	a.DELETE("/categories/:id", func(c *gin.Context) {
@@ -288,7 +289,7 @@ func RegisterRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.HandlerF
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, out)
+		response.Send(c, 200, out)
 	})
 	for _, method := range []string{"POST", "PUT"} {
 		path := "/tests"
@@ -317,7 +318,7 @@ func RegisterRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.HandlerF
 			if id == 0 {
 				status = 201
 			}
-			c.JSON(status, out)
+			response.Send(c, status, out)
 		})
 	}
 	a.POST("/tests/generate", func(c *gin.Context) {
@@ -330,7 +331,7 @@ func RegisterRoutes(r *gin.Engine, s *learning.Service, auth, admin gin.HandlerF
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(201, out)
+		response.Send(c, 201, out)
 	})
 	// Xóa mềm đề không ảnh hưởng snapshot của các phiên thi đã bắt đầu.
 	a.DELETE("/tests/:id", func(c *gin.Context) {

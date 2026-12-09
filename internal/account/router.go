@@ -2,12 +2,14 @@ package account
 
 import (
 	"errors"
+	"net/http"
 	"net/url"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/han/go-ecommerce/internal/auth/dto"
 	"github.com/han/go-ecommerce/internal/common/httpapi"
+	"github.com/han/go-ecommerce/internal/common/response"
 	"github.com/han/go-ecommerce/internal/learning"
 )
 
@@ -23,7 +25,7 @@ func RegisterRoutes(r *gin.Engine, s *Service, auth gin.HandlerFunc) {
 			accountError(c, err)
 			return
 		}
-		c.Status(202)
+		response.Send(c, http.StatusAccepted, nil)
 	})
 	r.POST("/auth/password/reset", func(c *gin.Context) {
 		var in struct {
@@ -45,7 +47,7 @@ func RegisterRoutes(r *gin.Engine, s *Service, auth gin.HandlerFunc) {
 			accountError(c, err)
 			return
 		}
-		c.Status(202)
+		response.Send(c, http.StatusAccepted, nil)
 	})
 	secured.POST("/email/verify", func(c *gin.Context) {
 		var in struct {
@@ -111,7 +113,7 @@ func RegisterRoutes(r *gin.Engine, s *Service, auth gin.HandlerFunc) {
 			accountError(c, err)
 			return
 		}
-		c.JSON(200, dto.ToUserResponse(&user))
+		response.Send(c, 200, dto.ToUserResponse(&user))
 	})
 	me.DELETE("", func(c *gin.Context) {
 		var in struct {
@@ -131,11 +133,11 @@ func RegisterRoutes(r *gin.Engine, s *Service, auth gin.HandlerFunc) {
 func accountError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, errCredentials):
-		c.JSON(403, gin.H{"message": errCredentials.Error()})
+		response.Fail(c, 403, errCredentials.Error())
 	case errors.Is(err, errChallenge):
-		c.JSON(400, gin.H{"message": errChallenge.Error()})
+		response.Fail(c, 400, errChallenge.Error())
 	case errors.Is(err, errMailUnavailable):
-		c.JSON(503, gin.H{"message": errMailUnavailable.Error()})
+		response.Fail(c, 503, errMailUnavailable.Error())
 	default:
 		httpapi.Error(c, err)
 	}

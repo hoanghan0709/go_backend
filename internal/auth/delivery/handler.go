@@ -5,13 +5,12 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/han/go-ecommerce/internal/common/httpapi"
-
 	"github.com/gin-gonic/gin"
 	commonError "github.com/han/go-ecommerce/internal/auth/common_error"
 	"github.com/han/go-ecommerce/internal/auth/dto"
 	"github.com/han/go-ecommerce/internal/auth/usecase"
-	common "github.com/han/go-ecommerce/internal/common/model"
+	"github.com/han/go-ecommerce/internal/common/httpapi"
+	"github.com/han/go-ecommerce/internal/common/response"
 	"github.com/han/go-ecommerce/internal/middleware"
 )
 
@@ -31,24 +30,17 @@ func (h *Handler) Register(c *gin.Context) {
 
 	user, err := h.service.Register(req)
 	if errors.Is(err, commonError.ErrEmailAlreadyExists) {
-		c.JSON(http.StatusConflict, common.Response{
-			StatusCode: http.StatusConflict,
-			Message:    "Email already exists",
-		})
+		response.Fail(c, http.StatusConflict, "Email already exists")
 		return
 	}
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, common.Response{
-			StatusCode: http.StatusInternalServerError,
-			Message:    "Cannot create user",
-		})
+		response.Fail(c, http.StatusInternalServerError, "Cannot create user")
 		return
 	}
 
-	c.JSON(http.StatusCreated, common.Response{
-		StatusCode: http.StatusCreated,
-		Message:    "Register success",
-		Data:       dto.ToUserResponse(user),
+	response.Write(c, http.StatusCreated, response.Response{
+		Message: "Register success",
+		Data:    dto.ToUserResponse(user),
 	})
 }
 
@@ -56,19 +48,13 @@ func (h *Handler) GetUser(c *gin.Context) {
 
 	value, exists := c.Get(middleware.UserIDContextKey)
 	if !exists {
-		c.JSON(http.StatusUnauthorized, common.Response{
-			StatusCode: http.StatusUnauthorized,
-			Message:    "Unauthorized",
-		})
+		response.Fail(c, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
 	userID, ok := value.(uint)
 	if !ok {
-		c.JSON(http.StatusInternalServerError, common.Response{
-			StatusCode: http.StatusInternalServerError,
-			Message:    "Invalid user context",
-		})
+		response.Fail(c, http.StatusInternalServerError, "Invalid user context")
 		return
 	}
 	user, err := h.service.GetUser(strconv.FormatUint(uint64(userID), 10))
@@ -76,13 +62,10 @@ func (h *Handler) GetUser(c *gin.Context) {
 	// id := c.Param("id")
 	// user, err := h.service.GetUser(id)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, common.Response{
-			StatusCode: http.StatusInternalServerError,
-			Message:    err.Error(),
-		})
+		httpapi.Error(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, dto.ToUserResponse(user))
+	response.Send(c, http.StatusOK, dto.ToUserResponse(user))
 }
 
 func (h *Handler) Login(c *gin.Context) {
@@ -92,22 +75,15 @@ func (h *Handler) Login(c *gin.Context) {
 	}
 	result, errLogin := h.service.Login(request)
 	if errors.Is(errLogin, commonError.ErrInvalidCredentials) {
-		c.JSON(http.StatusUnauthorized, common.Response{
-			StatusCode: http.StatusUnauthorized,
-			Message:    "Invalid email or password",
-		})
+		response.Fail(c, http.StatusUnauthorized, "Invalid email or password")
 		return
 	}
 	if errLogin != nil {
-		c.JSON(http.StatusBadRequest, common.Response{
-			StatusCode: http.StatusBadRequest,
-			Message:    errLogin.Error(),
-		})
+		response.Fail(c, http.StatusBadRequest, errLogin.Error())
 		return
 	}
-	c.JSON(http.StatusOK, common.Response{
-		StatusCode: http.StatusOK,
-		Message:    "Login success",
+	response.Write(c, http.StatusOK, response.Response{
+		Message: "Login success",
 		Data: dto.ToLoginResponse(
 			result.User,
 			result.AccessToken,
@@ -127,27 +103,17 @@ func (h *Handler) Refresh(c *gin.Context) {
 
 	if errors.Is(err, usecase.ErrInvalidRefreshToken) ||
 		errors.Is(err, usecase.ErrExpiredRefreshToken) {
-		c.JSON(http.StatusUnauthorized, common.Response{
-			StatusCode: http.StatusUnauthorized,
-			Message:    "Invalid or expired refresh token",
-		})
+		response.Fail(c, http.StatusUnauthorized, "Invalid or expired refresh token")
 		return
 	}
 
 	if err != nil {
-		c.JSON(
-			http.StatusInternalServerError,
-			common.Response{
-				StatusCode: http.StatusInternalServerError,
-				Message:    err.Error(),
-			},
-		)
+		httpapi.Error(c, err)
 		return
 	}
 
-	c.JSON(http.StatusOK, common.Response{
-		StatusCode: http.StatusOK,
-		Message:    "Refresh token success",
+	response.Write(c, http.StatusOK, response.Response{
+		Message: "Refresh token success",
 		Data: dto.TokenResponse{
 			AccessToken:  result.AccessToken,
 			RefreshToken: result.RefreshToken,

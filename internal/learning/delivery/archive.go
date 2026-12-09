@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/han/go-ecommerce/internal/common/httpapi"
+	"github.com/han/go-ecommerce/internal/common/response"
 	"github.com/han/go-ecommerce/internal/learning"
 )
 
@@ -26,7 +27,7 @@ func registerArchiveRoutes(admin *gin.RouterGroup, service *learning.Service) {
 			return
 		}
 		if len(encoded) > learning.ArchiveMaxBytes {
-			c.JSON(http.StatusRequestEntityTooLarge, gin.H{"message": "Bản sao vượt quá 64 MiB. Hãy dùng công cụ dòng lệnh."})
+			response.Fail(c, http.StatusRequestEntityTooLarge, "Bản sao vượt quá 64 MiB. Hãy dùng công cụ dòng lệnh.")
 			return
 		}
 		c.Header("Cache-Control", "no-store")
@@ -36,7 +37,7 @@ func registerArchiveRoutes(admin *gin.RouterGroup, service *learning.Service) {
 	admin.POST("/learning-archive", func(c *gin.Context) {
 		mode := c.Query("mode")
 		if mode != "" && mode != "copy" {
-			c.JSON(http.StatusBadRequest, gin.H{"message": "Chế độ nhập học liệu không hợp lệ."})
+			response.Fail(c, http.StatusBadRequest, "Chế độ nhập học liệu không hợp lệ.")
 			return
 		}
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, learning.ArchiveMaxBytes)
@@ -60,9 +61,9 @@ func registerArchiveRoutes(admin *gin.RouterGroup, service *learning.Service) {
 		if err != nil {
 			var tooLarge *http.MaxBytesError
 			if errors.As(err, &tooLarge) {
-				c.JSON(http.StatusRequestEntityTooLarge, gin.H{"message": "Tệp vượt quá 64 MiB."})
+				response.Fail(c, http.StatusRequestEntityTooLarge, "Tệp vượt quá 64 MiB.")
 			} else {
-				c.JSON(http.StatusBadRequest, gin.H{"message": "Tệp JSON học liệu không hợp lệ."})
+				response.Fail(c, http.StatusBadRequest, "Tệp JSON học liệu không hợp lệ.")
 			}
 			return
 		}
@@ -72,7 +73,7 @@ func registerArchiveRoutes(admin *gin.RouterGroup, service *learning.Service) {
 		}
 		counts, err := service.ImportArchive(c.Request.Context(), archive, copyDigest)
 		if errors.Is(err, learning.ErrArchiveConflict) {
-			c.JSON(http.StatusConflict, gin.H{"message": err.Error()})
+			response.Fail(c, http.StatusConflict, err.Error())
 			return
 		}
 		if err != nil {
@@ -88,6 +89,6 @@ func registerArchiveRoutes(admin *gin.RouterGroup, service *learning.Service) {
 		if added > 0 {
 			status = http.StatusCreated
 		}
-		c.JSON(status, gin.H{"data": counts, "skipped": skipped})
+		response.WithMeta(c, status, counts, gin.H{"skipped": skipped})
 	})
 }

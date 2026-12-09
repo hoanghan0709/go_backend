@@ -7,7 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	authModel "github.com/han/go-ecommerce/internal/auth/model"
-	common "github.com/han/go-ecommerce/internal/common/model"
+	"github.com/han/go-ecommerce/internal/common/response"
 	"github.com/han/go-ecommerce/internal/token"
 	"gorm.io/gorm"
 )
@@ -22,26 +22,14 @@ func RequireAuth(tokenService *token.Service, db *gorm.DB) gin.HandlerFunc {
 		if len(parts) != 2 ||
 
 			!strings.EqualFold(parts[0], "Bearer") {
-			c.AbortWithStatusJSON(
-				http.StatusUnauthorized,
-				common.Response{
-					StatusCode: http.StatusUnauthorized,
-					Message:    "Missing or invalid authorization header",
-				},
-			)
+			response.Abort(c, http.StatusUnauthorized, "Missing or invalid authorization header")
 
 			return
 		}
 
 		claims, err := tokenService.Parse(parts[1])
 		if err != nil {
-			c.AbortWithStatusJSON(
-				http.StatusUnauthorized,
-				common.Response{
-					StatusCode: http.StatusUnauthorized,
-					Message:    "Invalid or expired token",
-				},
-			)
+			response.Abort(c, http.StatusUnauthorized, "Invalid or expired token")
 			return
 		}
 
@@ -51,12 +39,12 @@ func RequireAuth(tokenService *token.Service, db *gorm.DB) gin.HandlerFunc {
 			Where("token_hash = ?", tokenService.HashRefreshToken(parts[1]))
 		err = query.Select("id", "credentials_changed_at").Where("NOT EXISTS (?)", blocked).First(&active, claims.UserID).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) || (err == nil && !credentialsAreCurrent(active, claims)) {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, common.Response{StatusCode: http.StatusUnauthorized, Message: "Account or session unavailable"})
+			response.Abort(c, http.StatusUnauthorized, "Account or session unavailable")
 			return
 		}
 		if err != nil {
 			_ = c.Error(err)
-			c.AbortWithStatusJSON(http.StatusInternalServerError, common.Response{StatusCode: http.StatusInternalServerError, Message: "internal server error"})
+			response.Abort(c, http.StatusInternalServerError, "internal server error")
 			return
 		}
 		c.Set(UserIDContextKey, claims.UserID)

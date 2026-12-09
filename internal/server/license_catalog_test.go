@@ -20,7 +20,7 @@ func TestLicenseCatalogAndExamHistoryAfterSwitch(t *testing.T) {
 			Name string `json:"name"`
 		} `json:"data"`
 	}
-	decodeBody(t, request(t, r, jwt, "GET", "/api/v1/license-types", nil), 200, &catalog)
+	decodeEnvelope(t, request(t, r, jwt, "GET", "/api/v1/license-types", nil), 200, &catalog)
 	expected := []string{"A1", "A", "B1", "B", "C1", "C", "D1", "D2", "D", "BE", "C1E", "CE", "D1E", "D2E", "DE"}
 	if len(catalog.Data) != len(expected) {
 		t.Fatalf("unexpected catalog: %+v", catalog)
@@ -48,7 +48,7 @@ func TestLicenseCatalogAndExamHistoryAfterSwitch(t *testing.T) {
 			Data  []dto.HistoryItem `json:"data"`
 			Total int               `json:"total"`
 		}
-		decodeBody(t, request(t, r, jwt, "GET", "/api/v1/exams"+tc.query, nil), 200, &page)
+		decodeEnvelope(t, request(t, r, jwt, "GET", "/api/v1/exams"+tc.query, nil), 200, &page)
 		if page.Total != tc.total || len(page.Data) != tc.total {
 			t.Fatalf("unexpected history: %+v", page)
 		}
@@ -63,7 +63,7 @@ func TestLicenseCatalogAndExamHistoryAfterSwitch(t *testing.T) {
 	var page struct {
 		Total int `json:"total"`
 	}
-	decodeBody(t, request(t, r, other, "GET", "/api/v1/exams?license_type=A1", nil), 200, &page)
+	decodeEnvelope(t, request(t, r, other, "GET", "/api/v1/exams?license_type=A1", nil), 200, &page)
 	if page.Total != 0 {
 		t.Fatal("another user's exam leaked")
 	}

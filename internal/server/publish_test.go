@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"encoding/json"
 	"reflect"
 	"testing"
 
@@ -54,7 +53,7 @@ func TestBulkPublishQuestions(t *testing.T) {
 		t.Fatalf("publish: %d %s", res.Code, res.Body.String())
 	}
 	var result learning.PublishQuestionsResult
-	requireNoError(t, json.Unmarshal(res.Body.Bytes(), &result))
+	decodeBody(t, res, res.Code, &result)
 	if !reflect.DeepEqual(result.PublishedIDs, []uint{good.ID}) || len(result.Failed) != 4 {
 		t.Fatalf("unexpected partial result: %+v", result)
 	}

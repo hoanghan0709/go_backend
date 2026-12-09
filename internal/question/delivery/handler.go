@@ -2,12 +2,12 @@ package delivery
 
 import (
 	"errors"
-	"github.com/han/go-ecommerce/internal/common/httpapi"
-	"github.com/han/go-ecommerce/internal/learning"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	common "github.com/han/go-ecommerce/internal/common/model"
+	"github.com/han/go-ecommerce/internal/common/httpapi"
+	"github.com/han/go-ecommerce/internal/common/response"
+	"github.com/han/go-ecommerce/internal/learning"
 	"github.com/han/go-ecommerce/internal/question/dto"
 	questionErrors "github.com/han/go-ecommerce/internal/question/errors"
 	"github.com/han/go-ecommerce/internal/question/usecase"
@@ -24,14 +24,11 @@ func New(usecase usecase.QuestionService) *Handler {
 func (h *Handler) GetListQuestion(c *gin.Context) {
 	listQuestion, err := h.usecase.GetListQuestion()
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, common.Response{
-			StatusCode: http.StatusInternalServerError,
-			Message:    err.Error(),
-		})
+		httpapi.Error(c, err)
 		return
 	}
 
-	c.JSON(http.StatusOK, dto.ToListQuestionResponse(listQuestion))
+	response.Send(c, http.StatusOK, dto.ToListQuestionResponse(listQuestion))
 }
 
 func (h *Handler) CreateQuestion(c *gin.Context) {
@@ -51,22 +48,13 @@ func (h *Handler) CreateQuestion(c *gin.Context) {
 			errors.Is(err, questionErrors.ErrDuplicateAnswerContent) ||
 			errors.Is(err, questionErrors.ErrDuplicateAnswerOrder) ||
 			errors.Is(err, questionErrors.ErrInvalidCorrectAnswer) {
-			c.JSON(http.StatusBadRequest, common.Response{
-				StatusCode: http.StatusBadRequest,
-				Message:    err.Error(),
-			})
+			response.Fail(c, http.StatusBadRequest, err.Error())
 			return
 		}
 
-		c.JSON(http.StatusInternalServerError, common.Response{
-			StatusCode: http.StatusInternalServerError,
-			Message:    err.Error(),
-		})
+		httpapi.Error(c, err)
 		return
 	}
 
-	c.JSON(http.StatusCreated, common.Response{
-		StatusCode: http.StatusCreated,
-		Message:    "Create question success",
-	})
+	response.Write(c, http.StatusCreated, response.Response{Message: "Create question success"})
 }

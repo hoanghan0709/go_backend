@@ -2,9 +2,7 @@ package server_test
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
-	"net/http/httptest"
 	"testing"
 
 	auth "github.com/han/go-ecommerce/internal/auth/model"
@@ -17,16 +15,6 @@ import (
 	"github.com/han/go-ecommerce/internal/server"
 	testmodel "github.com/han/go-ecommerce/internal/test/model"
 )
-
-func decodeBody(t *testing.T, res *httptest.ResponseRecorder, status int, out interface{}) {
-	t.Helper()
-	if res.Code != status {
-		t.Fatalf("expected %d, got %d: %s", status, res.Code, res.Body.String())
-	}
-	if out != nil {
-		requireNoError(t, json.Unmarshal(res.Body.Bytes(), out))
-	}
-}
 
 func TestMobileLicensePreferenceAndCategoryFilters(t *testing.T) {
 	f := setup(t)
@@ -66,20 +54,20 @@ func TestMobileLicensePreferenceAndCategoryFilters(t *testing.T) {
 		Total int                 `json:"total"`
 		Data  []question.Question `json:"data"`
 	}
-	decodeBody(t, request(t, r, learner, "GET", "/api/v1/practice/questions", nil), 200, &page)
+	decodeEnvelope(t, request(t, r, learner, "GET", "/api/v1/practice/questions", nil), 200, &page)
 	if page.Total != 2 {
 		t.Fatal("saved license not applied")
 	}
-	decodeBody(t, request(t, r, learner, "GET", "/api/v1/practice/questions?license_type=B&category_type=RULE", nil), 200, &page)
+	decodeEnvelope(t, request(t, r, learner, "GET", "/api/v1/practice/questions?license_type=B&category_type=RULE", nil), 200, &page)
 	if page.Total != 1 {
 		t.Fatalf("explicit license/type filter: %+v", page)
 	}
-	decodeBody(t, request(t, r, learner, "GET", "/api/v1/practice/questions?license_type=B&category_type=SIGN", nil), 200, &page)
+	decodeEnvelope(t, request(t, r, learner, "GET", "/api/v1/practice/questions?license_type=B&category_type=SIGN", nil), 200, &page)
 	if page.Total != 0 {
 		t.Fatal("category type filter leaked questions")
 	}
 	decodeBody(t, request(t, r, learner, "GET", "/api/v1/practice/questions?category_type=BAD", nil), 400, nil)
-	decodeBody(t, request(t, r, admin, "GET", "/api/v1/admin/questions?published=false", nil), 200, &page)
+	decodeEnvelope(t, request(t, r, admin, "GET", "/api/v1/admin/questions?published=false", nil), 200, &page)
 	if page.Total != 0 {
 		t.Fatal("published filter ignored")
 	}
@@ -88,7 +76,7 @@ func TestMobileLicensePreferenceAndCategoryFilters(t *testing.T) {
 			ID uint `json:"id"`
 		} `json:"data"`
 	}
-	decodeBody(t, request(t, r, learner, "GET", "/api/v1/categories?license_type=B&category_type=RULE", nil), 200, &cats)
+	decodeEnvelope(t, request(t, r, learner, "GET", "/api/v1/categories?license_type=B&category_type=RULE", nil), 200, &cats)
 	if len(cats.Data) != 1 || cats.Data[0].ID != c.ID {
 		t.Fatal("category tabs not scoped by license/type")
 	}
@@ -132,7 +120,7 @@ func TestRoadSignCRUDQuestionsAndRandomExam(t *testing.T) {
 	var list struct {
 		Total int `json:"total"`
 	}
-	decodeBody(t, request(t, r, learner, "GET", "/api/v1/road-signs?sign_type=WARNING", nil), 200, &list)
+	decodeEnvelope(t, request(t, r, learner, "GET", "/api/v1/road-signs?sign_type=WARNING", nil), 200, &list)
 	if list.Total != 1 {
 		t.Fatal("road signs not filtered by preference/publication")
 	}
@@ -159,11 +147,11 @@ func TestRoadSignCRUDQuestionsAndRandomExam(t *testing.T) {
 	}
 	qpath := fmt.Sprintf("/api/v1/road-signs/%d/questions", sign.ID)
 	rec := request(t, r, learner, "GET", qpath, nil)
-	decodeBody(t, rec, 200, &list)
+	decodeEnvelope(t, rec, 200, &list)
 	if list.Total != 2 || bytes.Contains(rec.Body.Bytes(), []byte("is_correct")) {
 		t.Fatal("sign question list invalid/leaks answer key")
 	}
-	decodeBody(t, request(t, r, learner, "GET", fmt.Sprintf("/api/v1/practice/questions?road_sign_id=%d&category_type=SIGN", sign.ID), nil), 200, &list)
+	decodeEnvelope(t, request(t, r, learner, "GET", fmt.Sprintf("/api/v1/practice/questions?road_sign_id=%d&category_type=SIGN", sign.ID), nil), 200, &list)
 	if list.Total != 2 {
 		t.Fatal("sign question filters ignored")
 	}
@@ -199,7 +187,7 @@ func TestRoadSignCRUDQuestionsAndRandomExam(t *testing.T) {
 			Data  []templateItem `json:"data"`
 			Total int            `json:"total"`
 		}
-		decodeBody(t, request(t, r, endpoint.token, "GET", endpoint.path, nil), 200, &templates)
+		decodeEnvelope(t, request(t, r, endpoint.token, "GET", endpoint.path, nil), 200, &templates)
 		if templates.Total != 1 || len(templates.Data) != 1 {
 			t.Fatalf("unexpected template listing for %s: %+v", endpoint.path, templates)
 		}
@@ -267,7 +255,7 @@ func TestRoadSignCRUDQuestionsAndRandomExam(t *testing.T) {
 	var history struct {
 		Data []examdto.HistoryItem `json:"data"`
 	}
-	decodeBody(t, request(t, r, learner, "GET", "/api/v1/exams", nil), 200, &history)
+	decodeEnvelope(t, request(t, r, learner, "GET", "/api/v1/exams", nil), 200, &history)
 	if len(history.Data) != 1 || history.Data[0].ID != v.ID || history.Data[0].PassingScore != 2 || history.Data[0].TotalQuestions != 2 {
 		t.Fatalf("history did not preserve the attempt goal: %+v", history.Data)
 	}
@@ -313,11 +301,11 @@ func TestRandomDefaultsRetryAndHistoryFilters(t *testing.T) {
 	var history struct {
 		Total int `json:"total"`
 	}
-	decodeBody(t, request(t, r, learner, "GET", "/api/v1/exams?license_type=A1&status=DOING", nil), 200, &history)
+	decodeEnvelope(t, request(t, r, learner, "GET", "/api/v1/exams?license_type=A1&status=DOING", nil), 200, &history)
 	if history.Total != 2 {
 		t.Fatal("history filtering failed")
 	}
-	decodeBody(t, request(t, r, learner, "GET", "/api/v1/exams?license_type=B", nil), 200, &history)
+	decodeEnvelope(t, request(t, r, learner, "GET", "/api/v1/exams?license_type=B", nil), 200, &history)
 	if history.Total != 0 {
 		t.Fatal("history license filter ignored")
 	}

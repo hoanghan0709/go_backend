@@ -4,6 +4,8 @@ Triển khai ngày 28/10/2026. Base URL mặc định `http://localhost:8080`.
 
 Mọi API dưới đây cần `Authorization: Bearer <access_token>`. Request có body dùng `Content-Type: application/json`. Nhóm `/api/v1/admin/*` yêu cầu role admin. ID trong ví dụ là minh họa: lấy ID thật từ response tạo dữ liệu.
 
+Response JSON có `status_code` và `data`. Các ví dụ payload bên dưới minh họa nội dung của `data` nếu không trình bày sẵn cấu trúc bao ngoài. Với danh sách phân trang, `total`, `page` và `limit` nằm cạnh `data`. Xem [định dạng phản hồi chung](API.md#định-dạng-phản-hồi).
+
 ## 1. Lưu hạng bằng của tài khoản đang đăng nhập
 
 ```http
@@ -323,17 +325,20 @@ Không truyền `license_type` thì dùng hạng đã lưu bằng `PUT /api/v1/m
 Nếu chưa lưu hạng và không truyền query, API thống kê tất cả hạng, trả `license_type: ""`.
 User được lấy từ token, không truyền `user_id`.
 
-Các trường mới trong response (ví dụ minh họa; các trường thống kê cũ vẫn trả về):
+Ví dụ một số trường trong `data` của response:
 
 ```json
 {
-  "license_type": "A1",
-  "total_questions": 250,
-  "attempted_questions": 100,
-  "mastered_questions": 80,
-  "wrong_questions": 20,
-  "unattempted_questions": 150,
-  "completion_percentage": 32
+  "status_code": 200,
+  "data": {
+    "license_type": "A1",
+    "total_questions": 250,
+    "attempted_questions": 100,
+    "mastered_questions": 80,
+    "wrong_questions": 20,
+    "unattempted_questions": 150,
+    "completion_percentage": 32
+  }
 }
 ```
 

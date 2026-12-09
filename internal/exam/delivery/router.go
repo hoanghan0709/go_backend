@@ -2,12 +2,14 @@ package delivery
 
 import (
 	"errors"
+	"time"
+
 	"github.com/gin-gonic/gin"
 	"github.com/han/go-ecommerce/internal/common/httpapi"
+	"github.com/han/go-ecommerce/internal/common/response"
 	"github.com/han/go-ecommerce/internal/exam/dto"
 	"github.com/han/go-ecommerce/internal/exam/usecase"
 	"github.com/han/go-ecommerce/internal/learning"
-	"time"
 )
 
 func RegisterRoutes(r *gin.Engine, h *Handler, auth gin.HandlerFunc) {
@@ -22,7 +24,7 @@ func RegisterRoutes(r *gin.Engine, h *Handler, auth gin.HandlerFunc) {
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(201, out)
+		response.Send(c, 201, out)
 	})
 	api.POST("", func(c *gin.Context) {
 		var in dto.StartRequest
@@ -34,7 +36,7 @@ func RegisterRoutes(r *gin.Engine, h *Handler, auth gin.HandlerFunc) {
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(201, out)
+		response.Send(c, 201, out)
 	})
 	api.GET("", func(c *gin.Context) {
 		f, ok := httpapi.Filter(c)
@@ -67,7 +69,7 @@ func RegisterRoutes(r *gin.Engine, h *Handler, auth gin.HandlerFunc) {
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, out)
+		response.Send(c, 200, out)
 	})
 	api.PUT("/:id/answers/:question_id", func(c *gin.Context) {
 		id, ok := httpapi.ID(c, "id")
@@ -84,14 +86,14 @@ func RegisterRoutes(r *gin.Engine, h *Handler, auth gin.HandlerFunc) {
 		}
 		out, err := h.usecase.SaveAnswer(httpapi.User(c), id, qid, *in.AnswerID)
 		if errors.Is(err, usecase.ErrClosed) {
-			c.JSON(409, gin.H{"message": err.Error()})
+			response.Fail(c, 409, err.Error())
 			return
 		}
 		if err != nil {
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, out)
+		response.Send(c, 200, out)
 	})
 	api.POST("/:id/cancel", func(c *gin.Context) {
 		id, ok := httpapi.ID(c, "id")
@@ -100,14 +102,14 @@ func RegisterRoutes(r *gin.Engine, h *Handler, auth gin.HandlerFunc) {
 		}
 		out, err := h.usecase.Cancel(httpapi.User(c), id)
 		if errors.Is(err, usecase.ErrClosed) {
-			c.JSON(409, gin.H{"message": err.Error()})
+			response.Fail(c, 409, err.Error())
 			return
 		}
 		if err != nil {
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, out)
+		response.Send(c, 200, out)
 	})
 	api.POST("/:id/submit", func(c *gin.Context) {
 		id, ok := httpapi.ID(c, "id")
@@ -116,14 +118,14 @@ func RegisterRoutes(r *gin.Engine, h *Handler, auth gin.HandlerFunc) {
 		}
 		out, err := h.usecase.Submit(httpapi.User(c), id)
 		if errors.Is(err, usecase.ErrClosed) {
-			c.JSON(409, gin.H{"message": err.Error()})
+			response.Fail(c, 409, err.Error())
 			return
 		}
 		if err != nil {
 			httpapi.Error(c, err)
 			return
 		}
-		c.JSON(200, out)
+		response.Send(c, 200, out)
 	})
 }
 
